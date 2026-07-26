@@ -1,0 +1,320 @@
+ELF Header:
+  Magic:   7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00 
+  Class:                             ELF64
+  Data:                              2's complement, little endian
+  Version:                           1 (current)
+  OS/ABI:                            0
+  ABI Version:                       0
+  Type:                              DYN (Shared object file)
+  Machine:                           62
+  Version:                           0x1
+  Entry point address:               0x37f0
+  Start of program headers:          64 (bytes into file)
+  Start of section headers:          143104 (bytes into file)
+  Flags:                             0x0
+  Size of this header:               64 (bytes)
+  Size of program headers:           56 (bytes)
+  Number of program headers:         13
+  Size of section headers:           64 (bytes)
+  Number of section headers:         32
+  Section header string table index: 31
+
+--- Kernel's Perspective (ELF Header) ---
+✓ Checks Magic, Class, and Data (must match host CPU)
+✓ Checks e_machine (must match CPU architecture)
+✓ Uses e_entry as the starting execution point
+✓ Uses e_phoff to find Program Headers for mapping
+✗ Completely ignores e_shoff (Section Headers)
+-----------------------------------------
+
+Interpreter (PT_INTERP):
+  [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+
+--- Kernel's Perspective (PT_INTERP) ---
+✓ The kernel reads this string (e.g. /lib64/ld-linux-x86-64.so.2)
+✓ The kernel maps THIS file (the interpreter) into memory instead of executing the binary directly
+✓ The kernel transfers execution to the INTERPRETER's entry point!
+----------------------------------------
+
+Program Headers:
+  Type           Offset             VirtAddr           PhysAddr
+                 FileSiz            MemSiz              Flags  Align
+  PHDR           0x0000000000000040 0x0000000000000040 0x0000000000000040
+                 0x00000000000002d8 0x00000000000002d8  R      0x8
+  INTERP         0x0000000000017000 0x0000000000017000 0x0000000000017000
+                 0x000000000000001c 0x000000000000001c  R      0x1
+  LOAD           0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000016b31 0x0000000000016b31  R E    0x1000
+  LOAD           0x0000000000017000 0x0000000000017000 0x0000000000017000
+                 0x00000000000093d4 0x00000000000093d4  R      0x1000
+  LOAD           0x0000000000020f70 0x0000000000021f70 0x0000000000021f70
+                 0x00000000000012f0 0x00000000000025e0  RW     0x1000
+  DYNAMIC        0x00000000000219e8 0x00000000000229e8 0x00000000000229e8
+                 0x0000000000000240 0x0000000000000240  RW     0x8
+  NOTE           0x0000000000000318 0x0000000000000318 0x0000000000000318
+                 0x0000000000000024 0x0000000000000024  R      0x4
+  NOTE           0x00000000000202d8 0x00000000000202d8 0x00000000000202d8
+                 0x0000000000000050 0x0000000000000050  R      0x8
+  NOTE           0x0000000000020328 0x0000000000020328 0x0000000000020328
+                 0x00000000000000ac 0x00000000000000ac  R      0x4
+  GNU_PROPERTY   0x00000000000202d8 0x00000000000202d8 0x00000000000202d8
+                 0x0000000000000050 0x0000000000000050  R      0x8
+  GNU_EH_FRAME   0x000000000001e2d8 0x000000000001e2d8 0x000000000001e2d8
+                 0x00000000000005f4 0x00000000000005f4  R      0x4
+  GNU_STACK      0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000000000 0x0000000000000000  RW     0x10
+  GNU_RELRO      0x0000000000020f70 0x0000000000021f70 0x0000000000021f70
+                 0x0000000000001090 0x0000000000001090  R      0x1
+
+--- Kernel's Perspective (Program Headers) ---
+✓ Only cares about PT_LOAD, PT_INTERP, and a few others (PT_TLS, PT_GNU_STACK)
+✓ Calls mmap() for every PT_LOAD segment to load it into memory
+✓ If MemSiz > FileSiz, it creates zero-filled memory (.bss)
+----------------------------------------------
+
+Dynamic section contains 36 entries:
+  Tag                Type                 Name/Value
+ 0x0000000000000001 (NEEDED         ) Shared library: [libselinux.so.1]
+ 0x0000000000000001 (NEEDED         ) Shared library: [libcap.so.2]
+ 0x0000000000000001 (NEEDED         ) Shared library: [libc.so.6]
+ 0x000000000000000c (INIT           ) 0x33c
+ 0x000000000000000d (FINI           ) 0x16b24
+ 0x0000000000000019 (INIT_ARRAY     ) 0x21f70
+ 0x000000000000001b (INIT_ARRAYSZ   ) 0x8
+ 0x000000000000001a (FINI_ARRAY     ) 0x21f78
+ 0x000000000000001c (FINI_ARRAYSZ   ) 0x8
+ 0x000000006ffffef5 (0x000000006ffffef5) 0x17020
+ 0x0000000000000005 (STRTAB         ) 0x17c30
+ 0x0000000000000006 (SYMTAB         ) 0x17060
+ 0x000000000000000a (STRSZ          ) 0x60f
+ 0x000000000000000b (SYMENT         ) 0x18
+ 0x0000000000000015 (DEBUG          ) 0x0
+ 0x0000000000000003 (PLTGOT         ) 0x22c28
+ 0x0000000000000002 (0x0000000000000002) 0x990
+ 0x0000000000000014 (PLTREL         ) 0x7
+ 0x0000000000000017 (JMPREL         ) 0x185e0
+ 0x0000000000000007 (RELA           ) 0x18430
+ 0x0000000000000008 (RELASZ         ) 0x1b0
+ 0x0000000000000009 (RELAENT        ) 0x18
+ 0x000000000000001e (FLAGS          ) 0x8
+ 0x000000006ffffffb (FLAGS_1        ) 0x8000001
+ 0x000000006ffffffe (VERNEED        ) 0x18340
+ 0x000000006fffffff (VERNEEDNUM     ) 0x2
+ 0x000000006ffffff0 (VERSYM         ) 0x18240
+ 0x0000000000000024 (0x0000000000000024) 0x18f70
+ 0x0000000000000023 (0x0000000000000023) 0x48
+ 0x0000000000000025 (0x0000000000000025) 0x8
+ 0x0000000000000000 (NULL           ) 0x0
+
+--- Kernel's Perspective (.dynamic) ---
+✗ The kernel doesn't process the .dynamic section.
+✓ The dynamic linker (ld.so) reads this section to find shared libraries (DT_NEEDED),
+  symbol tables (DT_SYMTAB), and relocations (DT_JMPREL) to wire up the process.
+---------------------------------------
+
+Section Headers:
+  [Nr] Name              Type             Address           Offset
+       Size              EntSize          Flags  Link  Info  Align
+  [ 0]                   NULL             0000000000000000  00000000
+       0000000000000000  0000000000000000           0     0     0
+  [ 1] .note.gnu.build-id NOTE             0000000000000318  00000318
+       0000000000000024  0000000000000000   A       0     0     4
+  [ 2] .init             PROGBITS         000000000000033c  0000033c
+       000000000000001b  0000000000000000  AX       0     0     4
+  [ 3] .plt              PROGBITS         0000000000000360  00000360
+       0000000000000670  0000000000000010  AX       0     0     16
+  [ 4] .plt.sec          PROGBITS         00000000000009d0  000009d0
+       0000000000000660  0000000000000010  AX       0     0     16
+  [ 5] .text             PROGBITS         0000000000001040  00001040
+       0000000000015ae2  0000000000000000  AX       0     0     64
+  [ 6] .fini             PROGBITS         0000000000016b24  00016b24
+       000000000000000d  0000000000000000  AX       0     0     4
+  [ 7] .interp           PROGBITS         0000000000017000  00017000
+       000000000000001c  0000000000000000   A       0     0     1
+  [ 8] .gnu.hash         GNU_HASH         0000000000017020  00017020
+       0000000000000040  0000000000000000   A       9     0     8
+  [ 9] .dynsym           DYNSYM           0000000000017060  00017060
+       0000000000000bd0  0000000000000018   A      10     1     8
+  [10] .dynstr           STRTAB           0000000000017c30  00017c30
+       000000000000060f  0000000000000000   A       0     0     1
+  [11] .gnu.version      VERSYM           0000000000018240  00018240
+       00000000000000fc  0000000000000002   A       9     0     2
+  [12] .gnu.version_r    VERNEED          0000000000018340  00018340
+       00000000000000f0  0000000000000000   A      10     2     8
+  [13] .rela.dyn         RELA             0000000000018430  00018430
+       00000000000001b0  0000000000000018   A       9     0     8
+  [14] .rela.plt         RELA             00000000000185e0  000185e0
+       0000000000000990  0000000000000018  AI       9    26     8
+  [15] .relr.dyn         0x00000013       0000000000018f70  00018f70
+       0000000000000048  0000000000000008   A       0     0     8
+  [16] .rodata           PROGBITS         0000000000018fc0  00018fc0
+       0000000000005318  0000000000000000   A       0     0     32
+  [17] .eh_frame_hdr     PROGBITS         000000000001e2d8  0001e2d8
+       00000000000005f4  0000000000000000   A       0     0     4
+  [18] .eh_frame         PROGBITS         000000000001e8d0  0001e8d0
+       0000000000001a08  0000000000000000   A       0     0     8
+  [19] .note.gnu.property NOTE             00000000000202d8  000202d8
+       0000000000000050  0000000000000000   A       0     0     8
+  [20] .note.ABI-tag     NOTE             0000000000020328  00020328
+       0000000000000020  0000000000000000   A       0     0     4
+  [21] .note.package     NOTE             0000000000020348  00020348
+       000000000000008c  0000000000000000   A       0     0     4
+  [22] .init_array       INIT_ARRAY       0000000000021f70  00020f70
+       0000000000000008  0000000000000008  WA       0     0     8
+  [23] .fini_array       FINI_ARRAY       0000000000021f78  00020f78
+       0000000000000008  0000000000000008  WA       0     0     8
+  [24] .data.rel.ro      PROGBITS         0000000000021f80  00020f80
+       0000000000000a68  0000000000000000  WA       0     0     32
+  [25] .dynamic          DYNAMIC          00000000000229e8  000219e8
+       0000000000000240  0000000000000010  WA      10     0     8
+  [26] .got              PROGBITS         0000000000022c28  00021c28
+       00000000000003d8  0000000000000008  WA       0     0     8
+  [27] .data             PROGBITS         0000000000023000  00022000
+       0000000000000260  0000000000000000  WA       0     0     32
+  [28] .bss              NOBITS           0000000000023260  00022260
+       00000000000012f0  0000000000000000  WA       0     0     32
+  [29] .gnu_debuglink    PROGBITS         0000000000000000  00022260
+       0000000000000020  0000000000000000           0     0     4
+  [30] .gnu_debugdata    PROGBITS         0000000000000000  00022280
+       0000000000000b3c  0000000000000000           0     0     1
+  [31] .shstrtab         STRTAB           0000000000000000  00022dbc
+       0000000000000140  0000000000000000           0     0     1
+
+--- Kernel's Perspective (Section Headers) ---
+✗ The kernel doesn't look at these at all during execution!
+✓ They are strictly for linkers (ld), debuggers (gdb), and analysis tools
+----------------------------------------------
+
+Symbol table '.dynsym' contains 126 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND 
+     1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __ctype_toupper_loc
+     2: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND getenv
+     3: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND cap_to_text
+     4: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND __progname
+     5: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND sigprocmask
+     6: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __snprintf_chk
+     7: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND raise
+     8: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND free
+     9: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __vfprintf_chk
+    10: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __libc_start_main
+    11: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __mempcpy_chk
+    12: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND abort
+    13: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __errno_location
+    14: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strncmp
+    15: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_deregisterTMCloneTable
+    16: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND stdout
+    17: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND localtime_r
+    18: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND _exit
+    19: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __fpending
+    20: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND isatty
+    21: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND sigaction
+    22: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND localeconv
+    23: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND llistxattr
+    24: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND readlink
+    25: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND fcntl
+    26: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND clock_gettime
+    27: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND setenv
+    28: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND textdomain
+    29: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND fclose
+    30: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND lgetxattr
+    31: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND optind
+    32: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND opendir
+    33: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND getpwuid
+    34: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND bindtextdomain
+    35: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND listxattr
+    36: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND dcgettext
+    37: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __ctype_get_mb_cur_max
+    38: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strlen
+    39: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __stack_chk_fail
+    40: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND getopt_long
+    41: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND freecon
+    42: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strchr
+    43: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND getgrgid
+    44: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND snprintf
+    45: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __overflow
+    46: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strrchr
+    47: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND gmtime_r
+    48: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __assert_fail
+    49: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND fnmatch
+    50: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND memset
+    51: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND ioctl
+    52: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strnlen
+    53: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND getcwd
+    54: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND mbrtoc32
+    55: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND closedir
+    56: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND memcmp
+    57: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND _setjmp
+    58: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND fputs_unlocked
+    59: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND rawmemchr
+    60: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND calloc
+    61: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strcmp
+    62: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __readlink_chk
+    63: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND signal
+    64: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND dirfd
+    65: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND fputc_unlocked
+    66: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND optarg
+    67: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __memmove_chk
+    68: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __memcpy_chk
+    69: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND sigemptyset
+    70: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __gmon_start__
+    71: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND stat
+    72: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND memcpy
+    73: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __isoc23_strtoumax
+    74: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND program_invocation_name
+    75: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND tzset
+    76: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND tcgetpgrp
+    77: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND readdir
+    78: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strerror_r
+    79: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND wcwidth
+    80: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND malloc
+    81: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND nl_langinfo
+    82: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strcoll
+    83: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND mktime
+    84: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND fwrite_unlocked
+    85: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND realloc
+    86: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __strcpy_chk
+    87: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND setlocale
+    88: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __printf_chk
+    89: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND statx
+    90: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND timegm
+    91: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strftime
+    92: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND mempcpy
+    93: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND memmove
+    94: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND __progname_full
+    95: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND cap_get_file
+    96: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND unsetenv
+    97: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND cap_free
+    98: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __cxa_atexit
+    99: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND getxattr
+   100: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND gethostname
+   101: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __memset_chk
+   102: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND sigismember
+   103: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND exit
+   104: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND fwrite
+   105: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __fprintf_chk
+   106: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_registerTMCloneTable
+   107: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND getfilecon
+   108: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND fflush_unlocked
+   109: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND mbsinit
+   110: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND lgetfilecon
+   111: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND program_invocation_short_name
+   112: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND iswprint
+   113: 0000000000000000     0 FUNC    WEAK   DEFAULT  UND __cxa_finalize
+   114: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND sigaddset
+   115: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __ctype_tolower_loc
+   116: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __ctype_b_loc
+   117: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND stderr
+   118: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __sprintf_chk
+   119: 0000000000023258     8 OBJECT  GLOBAL DEFAULT   27 obstack_alloc_failed_handler
+   120: 0000000000023280     4 OBJECT  GLOBAL DEFAULT   28 error_message_count
+   121: 00000000000012ed   403 FUNC    GLOBAL DEFAULT    5 error_at_line
+   122: 0000000000018fc0     4 OBJECT  GLOBAL DEFAULT   16 _IO_stdin_used
+   123: 000000000000119b   274 FUNC    GLOBAL DEFAULT    5 error
+   124: 0000000000023288     8 OBJECT  GLOBAL DEFAULT   28 error_print_progname
+   125: 0000000000023284     4 OBJECT  GLOBAL DEFAULT   28 error_one_per_line
+
+--- Kernel's Perspective (Symbols) ---
+✗ The kernel doesn't care about symbol tables! It only cares about memory segments.
+✓ The dynamic linker (ld.so) running in user-space uses .dynsym for lazy binding.
+--------------------------------------
