@@ -113,8 +113,19 @@ struct loaded_object* load_elf(const char *path) {
                     mmap((void*)anon_start, anon_size, prot, MAP_PRIVATE | MAP_FIXED | MAP_ANONYMOUS, -1, 0);
                 }
             }
-        } else if (result->phdrs[i].p_type == PT_DYNAMIC) {
-            result->dynamic = (Elf64_Dyn *)(result->phdrs[i].p_vaddr + result->load_bias);
+        }
+    }
+
+    // Look for PT_DYNAMIC and PT_TLS
+    for (size_t i = 0; i < result->phnum; i++) {
+        if (result->phdrs[i].p_type == PT_DYNAMIC) {
+            result->dynamic = (Elf64_Dyn *)(result->load_bias + result->phdrs[i].p_vaddr);
+        } else if (result->phdrs[i].p_type == PT_TLS) {
+            result->has_tls = true;
+            result->tls_template = result->load_bias + result->phdrs[i].p_vaddr;
+            result->tls_filesz = result->phdrs[i].p_filesz;
+            result->tls_memsz = result->phdrs[i].p_memsz;
+            result->tls_align = result->phdrs[i].p_align;
         }
     }
 

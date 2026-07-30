@@ -4,6 +4,7 @@
 #include "aether_elf.h"
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 
 enum object_state {
     OBJ_MAPPED,
@@ -30,6 +31,14 @@ struct loaded_object {
     /* Dynamic section */
     Elf64_Dyn *dynamic;
     uintptr_t *pltgot;
+    
+    /* TLS */
+    bool has_tls;
+    uintptr_t tls_template;
+    size_t tls_filesz;
+    size_t tls_memsz;
+    size_t tls_align;
+    size_t tls_offset;
     
     /* Symbol tables */
     Elf64_Sym *symtab;

@@ -1,4 +1,5 @@
 #include "aether.h"
+#include "tls.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,12 +29,15 @@ int main(int argc, char **argv) {
     printf("\nLoaded objects:\n");
     print_tree(exec_obj, 0);
 
+    allocate_tls_block(ctx.objects, ctx.object_count);
+
     printf("\nRelocating objects...\n");
     for (size_t i = 0; i < ctx.object_count; i++) {
         relocate_object(ctx.objects[i]);
     }
+    printf("\n");
 
-    printf("\nInitializing objects...\n");
+    printf("Initializing objects...\n");
     initialize_object(exec_obj);
 
     // Set up the stack and jump to entry
@@ -75,7 +79,7 @@ int main(int argc, char **argv) {
     sp = (uint64_t *)((uint64_t)str_ptr & ~15UL);
 
     // Build the Initial Process Stack
-    int num_items = (2 * 12) + 2 + 2 + 1;
+    int num_items = (2 * ctx.object_count) + 2 + 2 + 1;
     if (num_items % 2 != 0) {
         PUSH(0); // alignment padding
     }
@@ -108,6 +112,8 @@ int main(int argc, char **argv) {
     uint64_t jump_addr = exec_obj->entry;
     printf("Jumping to executable entry point: 0x%lx\n", jump_addr);
     fflush(stdout);
+
+    set_guest_fs();
 
     // Switch stack and jump
     asm volatile (

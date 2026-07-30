@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -Wall -Wextra -g -Iinclude
 LDFLAGS = -pie
 
-SRC = src/main.c src/loader.c src/deps.c src/symbols.c src/relocate.c src/constructors.c
+SRC = src/main.c src/loader.c src/deps.c src/symbols.c src/relocate.c src/constructors.c src/tls.c
 OBJ = $(SRC:.c=.o) src/trampoline.o
 
 all: aether aether-readelf examples

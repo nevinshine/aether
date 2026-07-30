@@ -1,4 +1,5 @@
 #include "aether.h"
+#include "tls.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +13,7 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
 
         if (pass == 1 && type != R_X86_64_RELATIVE) continue;
         if (pass == 2 && type != R_X86_64_COPY) continue;
-        if (pass == 3 && type != R_X86_64_GLOB_DAT && type != R_X86_64_JUMP_SLOT && type != R_X86_64_64) continue;
+        if (pass == 3 && type != R_X86_64_GLOB_DAT && type != R_X86_64_JUMP_SLOT && type != R_X86_64_64 && type != R_X86_64_TPOFF64 && type != R_X86_64_TPOFF32) continue;
 
         uint64_t *target = (uint64_t *)(obj->load_bias + r->r_offset);
 
@@ -52,6 +53,13 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
             printf("  [%s] symbol=%s, defined_in=%s, runtime_addr=0x%lx, target=%p\n", 
                 type == R_X86_64_GLOB_DAT ? "GLOB_DAT" : "64", 
                 sym_name, match.obj->name, match.address, (void*)target);
+        } else if (type == R_X86_64_TPOFF64) {
+            *target = (uint64_t)(tls_symbol_offset(match.obj, match.sym) + r->r_addend);
+            printf("  [TPOFF64] symbol=%s, offset=0x%lx\n", sym_name, *target);
+        } else if (type == R_X86_64_TPOFF32) {
+            uint32_t *target32 = (uint32_t *)target;
+            *target32 = (uint32_t)(tls_symbol_offset(match.obj, match.sym) + r->r_addend);
+            printf("  [TPOFF32] symbol=%s, offset=0x%x\n", sym_name, *target32);
         } else {
             fprintf(stderr, "Unsupported relocation type: %d\n", type);
             exit(1);
@@ -77,6 +85,7 @@ void relocate_object(struct loaded_object *obj) {
 }
 
 uintptr_t aether_dl_runtime_resolve(size_t reloc_index, struct loaded_object *obj) {
+    set_host_fs();
     if (reloc_index >= obj->pltrel_count) {
         fprintf(stderr, "Invalid relocation index %zu\n", reloc_index);
         exit(1);
@@ -105,5 +114,6 @@ uintptr_t aether_dl_runtime_resolve(size_t reloc_index, struct loaded_object *ob
 
     printf("  [LAZY] Resolved %s at 0x%lx\n", sym_name, target_val);
 
+    set_guest_fs();
     return target_val;
 }

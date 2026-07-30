@@ -1,4 +1,5 @@
 #include "aether.h"
+#include "tls.h"
 #include <stdio.h>
 
 void initialize_object(struct loaded_object *obj) {
@@ -19,8 +20,10 @@ void initialize_object(struct loaded_object *obj) {
 
     for (size_t i = 0; i < obj->init_array_count; i++) {
         printf("  -> INIT_ARRAY[%zu]\n", i);
-        void (*init)(void) = (void (*)(void))obj->init_array[i];
-        init();
+        void (*init_ptr)(void) = (void (*)(void))obj->init_array[i];
+        set_guest_fs();
+        init_ptr();
+        set_host_fs();
     }
 
     obj->state = OBJ_INITIALIZED;
