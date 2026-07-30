@@ -29,6 +29,7 @@ struct loaded_object {
     
     /* Dynamic section */
     Elf64_Dyn *dynamic;
+    uintptr_t *pltgot;
     
     /* Symbol tables */
     Elf64_Sym *symtab;

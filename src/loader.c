@@ -123,6 +123,7 @@ struct loaded_object* load_elf(const char *path) {
     if (result->dynamic) {
         for (Elf64_Dyn *d = result->dynamic; d->d_tag != DT_NULL; d++) {
             switch (d->d_tag) {
+                case DT_PLTGOT: result->pltgot = (uintptr_t *)(d->d_un.d_ptr + result->load_bias); break;
                 case DT_STRTAB: result->strtab = (const char *)(d->d_un.d_ptr + result->load_bias); break;
                 case DT_SYMTAB: result->symtab = (Elf64_Sym *)(d->d_un.d_ptr + result->load_bias); break;
                 case DT_RELA: result->rela = (Elf64_Rela *)(d->d_un.d_ptr + result->load_bias); break;
@@ -163,6 +164,12 @@ struct loaded_object* load_elf(const char *path) {
     result->state = OBJ_MAPPED;
     printf("Mapped %s (bias: 0x%lx)\n", result->name, result->load_bias);
     
+    extern void aether_dl_runtime_resolve_trampoline(void);
+    if (result->pltgot) {
+        result->pltgot[1] = (uintptr_t)result;
+        result->pltgot[2] = (uintptr_t)aether_dl_runtime_resolve_trampoline;
+    }
+
     load_dependencies(result);
 
     close(fd);

@@ -22,6 +22,13 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
             continue;
         }
 
+        if (type == R_X86_64_JUMP_SLOT) {
+            // The static linker pre-fills the GOT entry with the relative offset 
+            // of the PLT push instruction. For PIE, we just add the load bias.
+            *target += obj->load_bias;
+            continue;
+        }
+
         const char *sym_name = obj->strtab + obj->symtab[sym_idx].st_name;
         struct symbol_match match = lookup_symbol(sym_name);
 
@@ -36,14 +43,14 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
             }
             memcpy(target, (void*)match.address, match.sym->st_size);
             printf("  [COPY] symbol=%s, size=%lu, target=%p\n", sym_name, match.sym->st_size, (void*)target);
-        } else if (type == R_X86_64_GLOB_DAT || type == R_X86_64_JUMP_SLOT || type == R_X86_64_64) {
+        } else if (type == R_X86_64_GLOB_DAT || type == R_X86_64_64) {
             if (type == R_X86_64_64) {
                 *target = match.address + r->r_addend;
             } else {
                 *target = match.address;
             }
             printf("  [%s] symbol=%s, defined_in=%s, runtime_addr=0x%lx, target=%p\n", 
-                type == R_X86_64_GLOB_DAT ? "GLOB_DAT" : (type == R_X86_64_JUMP_SLOT ? "JUMP_SLOT" : "64"), 
+                type == R_X86_64_GLOB_DAT ? "GLOB_DAT" : "64", 
                 sym_name, match.obj->name, match.address, (void*)target);
         } else {
             fprintf(stderr, "Unsupported relocation type: %d\n", type);
@@ -67,4 +74,36 @@ void relocate_object(struct loaded_object *obj) {
     process_relocations(obj, obj->jmprel, obj->pltrel_count, 3);
 
     obj->state = OBJ_RELOCATED;
+}
+
+uintptr_t aether_dl_runtime_resolve(size_t reloc_index, struct loaded_object *obj) {
+    if (reloc_index >= obj->pltrel_count) {
+        fprintf(stderr, "Invalid relocation index %zu\n", reloc_index);
+        exit(1);
+    }
+
+    Elf64_Rela *r = &obj->jmprel[reloc_index];
+    int type = ELF64_R_TYPE(r->r_info);
+    int sym_idx = ELF64_R_SYM(r->r_info);
+
+    if (type != R_X86_64_JUMP_SLOT) {
+        fprintf(stderr, "Unexpected relocation type in PLT: %d\n", type);
+        exit(1);
+    }
+
+    const char *sym_name = obj->strtab + obj->symtab[sym_idx].st_name;
+    struct symbol_match match = lookup_symbol(sym_name);
+    
+    if (!match.obj) {
+        fprintf(stderr, "Undefined symbol: %s\n", sym_name);
+        exit(1);
+    }
+
+    uint64_t target_val = match.address;
+    uint64_t *got_entry = (uint64_t *)(obj->load_bias + r->r_offset);
+    *got_entry = target_val;
+
+    printf("  [LAZY] Resolved %s at 0x%lx\n", sym_name, target_val);
+
+    return target_val;
 }

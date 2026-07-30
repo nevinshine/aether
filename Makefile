@@ -3,7 +3,7 @@ CFLAGS = -Wall -Wextra -g -Iinclude
 LDFLAGS = -pie
 
 SRC = src/main.c src/loader.c src/deps.c src/symbols.c src/relocate.c src/constructors.c
-OBJ = $(SRC:.c=.o)
+OBJ = $(SRC:.c=.o) src/trampoline.o
 
 all: aether aether-readelf examples
 
@@ -12,6 +12,9 @@ aether: $(OBJ)
 
 src/%.o: src/%.c
 	$(CC) $(CFLAGS) -fPIE -c $< -o $@
+
+src/%.o: src/%.s
+	$(CC) $(CFLAGS) -c $< -o $@
 
 tools/aether-readelf: tools/tiny-readelf.c
 	$(CC) $(CFLAGS) -o $@ $^
