@@ -1,0 +1,75 @@
+#ifndef AETHER_LOADER_H
+#define AETHER_LOADER_H
+
+#include "aether_elf.h"
+#include <stdint.h>
+#include <stddef.h>
+
+enum object_state {
+    OBJ_MAPPED,
+    OBJ_RELOCATED,
+    OBJ_INITIALIZING,
+    OBJ_INITIALIZED,
+};
+
+struct loaded_object {
+    /* Identity */
+    char *name;
+    char *soname;
+    
+    /* Memory Layout */
+    uint64_t load_bias;
+    uint64_t entry;
+    uint64_t phdr_addr;
+    
+    /* ELF metadata */
+    Elf64_Ehdr ehdr;
+    Elf64_Phdr *phdrs;
+    size_t phnum;
+    
+    /* Dynamic section */
+    Elf64_Dyn *dynamic;
+    
+    /* Symbol tables */
+    Elf64_Sym *symtab;
+    const char *strtab;
+    uint32_t *hash;
+    size_t symtab_count;
+    
+    /* Constructors */
+    uintptr_t init_func;
+    uintptr_t *init_array;
+    size_t init_array_count;
+    
+    uintptr_t fini_func;
+    uintptr_t *fini_array;
+    size_t fini_array_count;
+
+    /* Relocations */
+    Elf64_Rela *rela;
+    size_t rela_count;
+    
+    Elf64_Rela *jmprel;
+    size_t pltrel_count;
+    
+    /* Dependency graph */
+    struct loaded_object **needed;
+    size_t needed_count;
+    
+    /* Runtime state */
+    enum object_state state;
+};
+
+#define MAX_OBJECTS 128
+struct loader_context {
+    struct loaded_object *objects[MAX_OBJECTS];
+    size_t object_count;
+};
+
+extern struct loader_context ctx;
+
+void add_object(struct loaded_object *obj);
+struct loaded_object *find_object_by_name(const char *name);
+struct loaded_object *load_elf(const char *path);
+
+#endif // AETHER_LOADER_H

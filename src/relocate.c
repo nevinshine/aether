@@ -1,0 +1,70 @@
+#include "aether.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t count, int pass) {
+    if (!relas) return;
+    for (size_t i = 0; i < count; i++) {
+        Elf64_Rela *r = &relas[i];
+        int type = ELF64_R_TYPE(r->r_info);
+        uint32_t sym_idx = ELF64_R_SYM(r->r_info);
+
+        if (pass == 1 && type != R_X86_64_RELATIVE) continue;
+        if (pass == 2 && type != R_X86_64_COPY) continue;
+        if (pass == 3 && type != R_X86_64_GLOB_DAT && type != R_X86_64_JUMP_SLOT && type != R_X86_64_64) continue;
+
+        uint64_t *target = (uint64_t *)(obj->load_bias + r->r_offset);
+
+        if (type == R_X86_64_RELATIVE) {
+            *target = obj->load_bias + r->r_addend;
+            printf("  [RELATIVE] target=%p, val=0x%lx\n", (void*)target, *target);
+            continue;
+        }
+
+        const char *sym_name = obj->strtab + obj->symtab[sym_idx].st_name;
+        struct symbol_match match = lookup_symbol(sym_name);
+
+        if (!match.obj) {
+            fprintf(stderr, "Undefined symbol: %s required by %s\n", sym_name, obj->name);
+            exit(1);
+        }
+
+        if (type == R_X86_64_COPY) {
+            if (obj->symtab[sym_idx].st_size != match.sym->st_size) {
+                fprintf(stderr, "Warning: COPY relocation size mismatch for %s\n", sym_name);
+            }
+            memcpy(target, (void*)match.address, match.sym->st_size);
+            printf("  [COPY] symbol=%s, size=%lu, target=%p\n", sym_name, match.sym->st_size, (void*)target);
+        } else if (type == R_X86_64_GLOB_DAT || type == R_X86_64_JUMP_SLOT || type == R_X86_64_64) {
+            if (type == R_X86_64_64) {
+                *target = match.address + r->r_addend;
+            } else {
+                *target = match.address;
+            }
+            printf("  [%s] symbol=%s, defined_in=%s, runtime_addr=0x%lx, target=%p\n", 
+                type == R_X86_64_GLOB_DAT ? "GLOB_DAT" : (type == R_X86_64_JUMP_SLOT ? "JUMP_SLOT" : "64"), 
+                sym_name, match.obj->name, match.address, (void*)target);
+        } else {
+            fprintf(stderr, "Unsupported relocation type: %d\n", type);
+            exit(1);
+        }
+    }
+}
+
+void relocate_object(struct loaded_object *obj) {
+    if (obj->state >= OBJ_RELOCATED) return;
+
+    printf("Relocating: %s\n", obj->name);
+    
+    process_relocations(obj, obj->rela, obj->rela_count, 1);
+    process_relocations(obj, obj->jmprel, obj->pltrel_count, 1);
+    
+    process_relocations(obj, obj->rela, obj->rela_count, 2);
+    process_relocations(obj, obj->jmprel, obj->pltrel_count, 2);
+    
+    process_relocations(obj, obj->rela, obj->rela_count, 3);
+    process_relocations(obj, obj->jmprel, obj->pltrel_count, 3);
+
+    obj->state = OBJ_RELOCATED;
+}

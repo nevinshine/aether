@@ -1,0 +1,17 @@
+# Object files
+*.o
+
+# Binaries
+aether
+tools/aether-readelf
+examples/aether-dyn
+examples/*.so
+examples/multiple_plt
+examples/hello-dyn
+examples/tiny-hello
+examples/tiny-hello-pie
+
+# Logs and coredumps
+*.log
+core.*
+.gdb_history

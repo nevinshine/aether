@@ -1,19 +1,28 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -g -Iinclude
+LDFLAGS = -pie
 
-SRCS = src/elf.c tools/tiny-readelf.c
-OBJS = $(SRCS:.c=.o)
-TARGET = tools/tiny-readelf
+SRC = src/main.c src/loader.c src/deps.c src/symbols.c src/relocate.c src/constructors.c
+OBJ = $(SRC:.c=.o)
 
-.PHONY: all clean
+all: aether aether-readelf examples
 
-all: $(TARGET)
+aether: $(OBJ)
+	$(CC) $(CFLAGS) -fPIE $(LDFLAGS) -o $@ $^
 
-$(TARGET): $(OBJS)
+src/%.o: src/%.c
+	$(CC) $(CFLAGS) -fPIE -c $< -o $@
+
+tools/aether-readelf: tools/tiny-readelf.c
 	$(CC) $(CFLAGS) -o $@ $^
 
-%.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+aether-readelf: tools/aether-readelf
+
+examples:
+	$(MAKE) -C examples
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -f $(OBJ) aether tools/aether-readelf
+	$(MAKE) -C examples clean
+
+.PHONY: all clean examples aether-readelf
