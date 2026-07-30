@@ -10,4 +10,12 @@ intptr_t tls_symbol_offset(struct loaded_object *obj, const Elf64_Sym *sym);
 void set_guest_fs(void);
 void set_host_fs(void);
 
+typedef struct {
+    unsigned long int ti_module;
+    unsigned long int ti_offset;
+} tls_index;
+
+void *tls_module_base(size_t module_id);
+void *aether_tls_get_addr(tls_index *ti);
+
 #endif // AETHER_TLS_H

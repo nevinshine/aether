@@ -1,9 +1,25 @@
 #include "aether.h"
+#include "tls.h"
 #include <string.h>
+#include <stdio.h>
+
+static struct loaded_object internal_obj = { .name = "[aether-internal]" };
+static Elf64_Sym internal_sym = {0};
+
+static struct symbol_match lookup_internal_symbol(const char *name) {
+    struct symbol_match match = {0};
+    if (strcmp(name, "__tls_get_addr") == 0) {
+        match.obj = &internal_obj;
+        match.sym = &internal_sym;
+        match.address = (uintptr_t)&aether_tls_get_addr;
+    }
+    return match;
+}
 
 struct symbol_match lookup_symbol(const char *name) {
-    struct symbol_match match = {0};
-    
+    struct symbol_match match = lookup_internal_symbol(name);
+    if (match.sym) return match;
+
     for (size_t i = 0; i < ctx.object_count; i++) {
         struct loaded_object *obj = ctx.objects[i];
         if (!obj->symtab || !obj->strtab || !obj->hash) continue;

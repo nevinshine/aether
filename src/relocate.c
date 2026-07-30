@@ -13,7 +13,7 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
 
         if (pass == 1 && type != R_X86_64_RELATIVE) continue;
         if (pass == 2 && type != R_X86_64_COPY) continue;
-        if (pass == 3 && type != R_X86_64_GLOB_DAT && type != R_X86_64_JUMP_SLOT && type != R_X86_64_64 && type != R_X86_64_TPOFF64 && type != R_X86_64_TPOFF32) continue;
+        if (pass == 3 && type != R_X86_64_GLOB_DAT && type != R_X86_64_JUMP_SLOT && type != R_X86_64_64 && type != R_X86_64_TPOFF64 && type != R_X86_64_TPOFF32 && type != R_X86_64_DTPMOD64 && type != R_X86_64_DTPOFF64) continue;
 
         uint64_t *target = (uint64_t *)(obj->load_bias + r->r_offset);
 
@@ -60,6 +60,12 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
             uint32_t *target32 = (uint32_t *)target;
             *target32 = (uint32_t)(tls_symbol_offset(match.obj, match.sym) + r->r_addend);
             printf("  [TPOFF32] symbol=%s, offset=0x%x\n", sym_name, *target32);
+        } else if (type == R_X86_64_DTPMOD64) {
+            *target = match.obj->tls_module_id;
+            printf("  [DTPMOD64] symbol=%s, module_id=%lu\n", sym_name, *target);
+        } else if (type == R_X86_64_DTPOFF64) {
+            *target = match.sym->st_value + r->r_addend;
+            printf("  [DTPOFF64] symbol=%s, offset=0x%lx\n", sym_name, *target);
         } else {
             fprintf(stderr, "Unsupported relocation type: %d\n", type);
             exit(1);

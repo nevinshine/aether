@@ -39,6 +39,7 @@ struct loaded_object {
     size_t tls_memsz;
     size_t tls_align;
     size_t tls_offset;
+    size_t tls_module_id;
     
     /* Symbol tables */
     Elf64_Sym *symtab;
