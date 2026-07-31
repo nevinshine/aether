@@ -1,0 +1,11 @@
+pipeline:
+  build:
+    image: gcc:11
+    commands:
+      - make clean
+      - make
+
+  test:
+    image: gcc:11
+    commands:
+      - make test

@@ -9,6 +9,10 @@
 #include <limits.h>
 
 int main(int argc, char **argv) {
+    // Disable stdout buffering so prints from the lazy binding trampoline 
+    // aren't lost if the guest executable exits via a raw syscall (e.g. in tests)
+    setvbuf(stdout, NULL, _IONBF, 0);
+
     if (argc != 2) {
         fprintf(stderr, "Usage: %s <executable>\n", argv[0]);
         return 1;

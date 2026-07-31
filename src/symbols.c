@@ -16,12 +16,13 @@ static struct symbol_match lookup_internal_symbol(const char *name) {
     return match;
 }
 
-struct symbol_match lookup_symbol(const char *name) {
+struct symbol_match lookup_symbol_skip(const char *name, struct loaded_object *skip_obj) {
     struct symbol_match match = lookup_internal_symbol(name);
     if (match.sym) return match;
 
     for (size_t i = 0; i < ctx.object_count; i++) {
         struct loaded_object *obj = ctx.objects[i];
+        if (obj == skip_obj) continue;
         if (!obj->symtab || !obj->strtab || !obj->hash) continue;
         
         for (size_t j = 0; j < obj->symtab_count; j++) {
@@ -41,4 +42,8 @@ struct symbol_match lookup_symbol(const char *name) {
     }
     
     return match;
+}
+
+struct symbol_match lookup_symbol(const char *name) {
+    return lookup_symbol_skip(name, NULL);
 }

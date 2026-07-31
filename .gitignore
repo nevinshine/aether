@@ -15,3 +15,7 @@ examples/tiny-hello-pie
 *.log
 core.*
 .gdb_history
+tests/.test_*
+tests/programs/
+aether
+tools/aether-readelf

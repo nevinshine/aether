@@ -31,7 +31,13 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
         }
 
         const char *sym_name = obj->strtab + obj->symtab[sym_idx].st_name;
-        struct symbol_match match = lookup_symbol(sym_name);
+        
+        struct symbol_match match;
+        if (type == R_X86_64_COPY) {
+            match = lookup_symbol_skip(sym_name, obj);
+        } else {
+            match = lookup_symbol(sym_name);
+        }
 
         if (!match.obj) {
             fprintf(stderr, "Undefined symbol: %s required by %s\n", sym_name, obj->name);

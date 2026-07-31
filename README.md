@@ -1,37 +1,41 @@
 # Aether
 
-An educational x86-64 ELF runtime linker written in C.
+Aether is a custom, educational x86-64 runtime ELF loader and linker built from scratch. It is designed to demonstrate how an operating system bootstraps dynamically linked executables, resolves dependencies, and manages runtime memory.
 
-## Current Status
+## Features (Aether v1.0.0)
 
-Implemented:
+| Feature | Status |
+|---|:---:|
+| ELF64 Loading | ✅ |
+| Position Independent Executables (PIE) | ✅ |
+| Shared Libraries (`DT_NEEDED`) | ✅ |
+| Lazy PLT Binding | ✅ |
+| Constructors (`INIT_ARRAY`) | ✅ |
+| Initial-Exec TLS | ✅ |
+| General Dynamic TLS | ✅ |
+| `dlopen()` / `dlsym()` | 🚧 |
+| GNU Hash | 🚧 |
+| IFUNC | 🚧 |
+| Symbol Versioning | 🚧 |
 
-- [x] ELF64 loader
-- [x] PIE support
-- [x] PT_DYNAMIC parsing
-- [x] Dependency loading (DT_NEEDED)
-- [x] R_X86_64_RELATIVE
-- [x] R_X86_64_64
-- [x] R_X86_64_COPY
-- [x] R_X86_64_GLOB_DAT
-- [x] R_X86_64_JUMP_SLOT (eager)
-- [x] DT_INIT / DT_INIT_ARRAY
+## Documentation
 
-Planned:
+Aether's internal mechanics and design are extensively documented. See the `docs/` folder for detailed guides:
+- [Architecture](docs/architecture.md)
+- [Internals](docs/internals.md)
+- [Loader](docs/loader.md)
+- [Relocations](docs/relocations.md)
+- [Lazy Binding](docs/lazy-binding.md)
+- [Thread Local Storage](docs/tls.md)
+- [Limitations](docs/limitations.md)
+- [Roadmap](docs/roadmap.md)
 
-- [ ] Lazy PLT binding
-- [ ] TLS
-- [ ] IFUNC
-- [ ] Symbol Versioning
+## Testing
 
-## Building
+Aether includes a comprehensive suite of automated regression tests for each major milestone. To run them:
 
 ```bash
+make clean
 make
-```
-
-## Running Example
-
-```bash
-./aether examples/aether-dyn
+make test
 ```
