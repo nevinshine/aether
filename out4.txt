@@ -1,0 +1,24 @@
+Executable:
+  examples/hello_gnu
+
+[000000] AETHER_LOAD: Mapped examples/hello_gnu (bias: 0x7f7e17112000)
+[000001] AETHER_LOAD: Mapped examples/libhello_gnu.so (bias: 0x7f7e1710f000)
+
+Loaded objects:
+└── examples/hello_gnu
+  └── libhello_gnu.so
+[000002] AETHER_TLS: Allocated block=0x7f7e1710e010 dtv=0x7f7e1710e020
+
+Relocating objects...
+[000003] AETHER_RELOC: Relocating: examples/hello_gnu
+[000004] AETHER_RELOC: [RELRO] Protected 4096 bytes at 0x7f7e17114000
+[000005] AETHER_RELOC: Relocating: examples/libhello_gnu.so
+[000006] AETHER_RELOC: [RELRO] Protected 4096 bytes at 0x7f7e17111000
+
+Initializing objects...
+Initializing: libhello_gnu.so
+Initializing: examples/hello_gnu
+Jumping to executable entry point: 0x7f7e17112330
+[000007] AETHER_RELOC: [LAZY] Resolved print_hello at 0x7f7e1710f294
+Hello, Aether!
+0

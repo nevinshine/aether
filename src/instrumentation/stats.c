@@ -13,6 +13,12 @@ static size_t probe_total = 0;
 static size_t probe_max = 0;
 static uint64_t lookup_time_total_ns = 0;
 
+// GNU Hash stats
+static size_t gnu_hash_lookups = 0;
+static size_t gnu_hash_probes = 0;
+static size_t gnu_hash_max_probes = 0;
+static size_t gnu_hash_bloom_rejects = 0;
+
 // Heatmap (simple array for top symbols, or linked list)
 #define MAX_HEATMAP 1024
 struct heat_entry {
@@ -65,6 +71,19 @@ void stats_record_lookup(int success, size_t probes, uint64_t time_ns, const cha
     }
 }
 
+void stats_record_gnu_hash(int bloom_reject, size_t bucket_probes) {
+    if (!stats_enabled) return;
+    gnu_hash_lookups++;
+    if (bloom_reject) {
+        gnu_hash_bloom_rejects++;
+    } else {
+        gnu_hash_probes += bucket_probes;
+        if (bucket_probes > gnu_hash_max_probes) {
+            gnu_hash_max_probes = bucket_probes;
+        }
+    }
+}
+
 void stats_record_phase(const char *phase_name, uint64_t duration_ns) {
     if (!stats_enabled) return;
     if (phase_count < MAX_PHASES) {
@@ -104,6 +123,14 @@ void stats_print_summary(void) {
     fprintf(stderr, "Average probes:     %.2f\n", lookup_total ? (double)probe_total / lookup_total : 0.0);
     fprintf(stderr, "Maximum probes:     %zu\n", probe_max);
     fprintf(stderr, "Total lookup time:  %.3f ms\n", lookup_time_total_ns / 1000000.0);
+
+    if (gnu_hash_lookups > 0) {
+        fprintf(stderr, "\n[GNU Hash Statistics]\n");
+        fprintf(stderr, "Lookups:              %zu\n", gnu_hash_lookups);
+        fprintf(stderr, "Average bucket probes: %.2f\n", (gnu_hash_lookups - gnu_hash_bloom_rejects) ? (double)gnu_hash_probes / (gnu_hash_lookups - gnu_hash_bloom_rejects) : 0.0);
+        fprintf(stderr, "Maximum probes:       %zu\n", gnu_hash_max_probes);
+        fprintf(stderr, "Bloom filter rejects: %zu\n", gnu_hash_bloom_rejects);
+    }
     
     fprintf(stderr, "\n[Symbol Heat Map (Top 10)]\n");
     qsort(heatmap, heatmap_count, sizeof(struct heat_entry), heat_cmp);

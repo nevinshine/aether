@@ -1,0 +1,4 @@
+
+Relocation section '.rela.plt' at offset 0x1060 contains 1 entry:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000003000  000000000025 R_X86_64_IRELATIV                    3b6

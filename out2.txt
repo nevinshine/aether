@@ -1,0 +1,18 @@
+Executable:
+  examples/hello_gnu
+
+
+Loaded objects:
+└── examples/hello_gnu
+  └── libhello_gnu.so
+
+Relocating objects...
+
+Initializing objects...
+Initializing: libhello_gnu.so
+Initializing: examples/hello_gnu
+Jumping to executable entry point: 0x7f4288fba330
+GNU Hash print_hello: Bloom filter miss
+GNU Hash print_hello: gnu_h=580014789, nbuckets=2, bucket=1, symidx=1
+Hello, Aether!
+0

@@ -1,0 +1,10 @@
+Executable:
+  examples/hello_relro
+
+
+Loaded objects:
+└── examples/hello_relro
+  └── libc.so.6
+    └── ld-linux-x86-64.so.2
+
+Relocating objects...

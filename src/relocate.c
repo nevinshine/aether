@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/auxv.h>
 #include "instrumentation/instrumentation.h"
 
 void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t count, int pass) {
@@ -15,7 +17,7 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
 
         if (pass == 1 && type != R_X86_64_RELATIVE) continue;
         if (pass == 2 && type != R_X86_64_COPY) continue;
-        if (pass == 3 && type != R_X86_64_GLOB_DAT && type != R_X86_64_JUMP_SLOT && type != R_X86_64_64 && type != R_X86_64_TPOFF64 && type != R_X86_64_TPOFF32 && type != R_X86_64_DTPMOD64 && type != R_X86_64_DTPOFF64) continue;
+        if (pass == 3 && type != R_X86_64_GLOB_DAT && type != R_X86_64_JUMP_SLOT && type != R_X86_64_64 && type != R_X86_64_TPOFF64 && type != R_X86_64_TPOFF32 && type != R_X86_64_DTPMOD64 && type != R_X86_64_DTPOFF64 && type != R_X86_64_IRELATIVE) continue;
 
         profile_reloc_start();
 
@@ -24,6 +26,15 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
         if (type == R_X86_64_RELATIVE) {
             *target = obj->load_bias + r->r_addend;
             aether_log(DBG_RELOC, "[RELATIVE] target=%p, val=0x%lx", (void*)target, *target);
+            profile_reloc_end(type);
+            continue;
+        }
+        
+        if (type == R_X86_64_IRELATIVE) {
+            void *(*resolver)(uint64_t) = (void *(*)(uint64_t))(obj->load_bias + r->r_addend);
+            uint64_t hwcap = getauxval(AT_HWCAP);
+            *target = (uint64_t)resolver(hwcap);
+            aether_log(DBG_RELOC, "[IRELATIVE] target=%p, val=0x%lx", (void*)target, *target);
             profile_reloc_end(type);
             continue;
         }
@@ -54,22 +65,30 @@ void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t co
                 exit(1);
             }
         }
+        
+        uint64_t final_address = match.address;
+        if (match.sym && ELF64_ST_TYPE(match.sym->st_info) == STT_GNU_IFUNC) {
+            void *(*resolver)(uint64_t) = (void *(*)(uint64_t))match.address;
+            uint64_t hwcap = getauxval(AT_HWCAP);
+            final_address = (uint64_t)resolver(hwcap);
+            aether_log(DBG_RELOC, "[IFUNC] resolver: 0x%lx, selected: 0x%lx", match.address, final_address);
+        }
 
         if (type == R_X86_64_COPY) {
             if (obj->symtab[sym_idx].st_size != match.sym->st_size) {
                 fprintf(stderr, "Warning: COPY relocation size mismatch for %s", sym_name);
             }
-            memcpy(target, (void*)match.address, match.sym->st_size);
+            memcpy(target, (void*)final_address, match.sym->st_size);
             aether_log(DBG_RELOC, "[COPY] symbol=%s, size=%lu, target=%p", sym_name, match.sym->st_size, (void*)target);
         } else if (type == R_X86_64_GLOB_DAT || type == R_X86_64_64) {
             if (type == R_X86_64_64) {
-                *target = match.address + r->r_addend;
+                *target = final_address + r->r_addend;
             } else {
-                *target = match.address;
+                *target = final_address;
             }
             aether_log(DBG_RELOC, "[%s] symbol=%s, defined_in=%s, runtime_addr=0x%lx, target=%p", 
                 type == R_X86_64_GLOB_DAT ? "GLOB_DAT" : "64", 
-                sym_name, match.obj->name, match.address, (void*)target);
+                sym_name, match.obj->name, final_address, (void*)target);
         } else if (type == R_X86_64_TPOFF64) {
             *target = (uint64_t)(tls_symbol_offset(match.obj, match.sym) + r->r_addend);
             aether_log(DBG_RELOC, "[TPOFF64] symbol=%s, offset=0x%lx", sym_name, *target);
@@ -105,6 +124,16 @@ void relocate_object(struct loaded_object *obj) {
     process_relocations(obj, obj->rela, obj->rela_count, 3);
     process_relocations(obj, obj->jmprel, obj->pltrel_count, 3);
 
+    if (obj->relro_size > 0) {
+        uint64_t start = PAGE_ALIGN(obj->load_bias + obj->relro_start);
+        uint64_t end = PAGE_ALIGN(obj->load_bias + obj->relro_start + obj->relro_size + PAGE_SIZE - 1);
+        if (mprotect((void*)start, end - start, PROT_READ) == 0) {
+            aether_log(DBG_RELOC, "[RELRO] Protected %lu bytes at %p", end - start, (void*)start);
+        } else {
+            perror("mprotect relro");
+        }
+    }
+
     obj->state = OBJ_RELOCATED;
 }
 
@@ -133,6 +162,13 @@ uintptr_t aether_dl_runtime_resolve(size_t reloc_index, struct loaded_object *ob
     }
 
     uint64_t target_val = match.address;
+    if (match.sym && ELF64_ST_TYPE(match.sym->st_info) == STT_GNU_IFUNC) {
+        void *(*resolver)(uint64_t) = (void *(*)(uint64_t))match.address;
+        uint64_t hwcap = getauxval(AT_HWCAP);
+        target_val = (uint64_t)resolver(hwcap);
+        aether_log(DBG_RELOC, "[LAZY IFUNC] resolver: 0x%lx, selected: 0x%lx", match.address, target_val);
+    }
+
     uint64_t *got_entry = (uint64_t *)(obj->load_bias + r->r_offset);
     *got_entry = target_val;
 

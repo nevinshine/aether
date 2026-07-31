@@ -1,0 +1,4 @@
+Executable:
+  examples/hello_gnu
+
+[000000] AETHER_LOAD: Mapped examples/hello_gnu (bias: 0x7fb91c122000)

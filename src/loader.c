@@ -132,7 +132,7 @@ struct loaded_object* load_elf(const char *path) {
         }
     }
 
-    // Look for PT_DYNAMIC and PT_TLS
+    // Look for PT_DYNAMIC, PT_TLS, PT_GNU_RELRO, and PT_GNU_EH_FRAME
     for (size_t i = 0; i < result->phnum; i++) {
         if (result->phdrs[i].p_type == PT_DYNAMIC) {
             result->dynamic = (Elf64_Dyn *)(result->load_bias + result->phdrs[i].p_vaddr);
@@ -142,6 +142,12 @@ struct loaded_object* load_elf(const char *path) {
             result->tls_filesz = result->phdrs[i].p_filesz;
             result->tls_memsz = result->phdrs[i].p_memsz;
             result->tls_align = result->phdrs[i].p_align;
+        } else if (result->phdrs[i].p_type == PT_GNU_RELRO) {
+            result->relro_start = result->phdrs[i].p_vaddr;
+            result->relro_size = result->phdrs[i].p_memsz;
+        } else if (result->phdrs[i].p_type == PT_GNU_EH_FRAME) {
+            result->eh_frame_start = result->phdrs[i].p_vaddr;
+            result->eh_frame_size = result->phdrs[i].p_memsz;
         }
     }
 
@@ -159,7 +165,40 @@ struct loaded_object* load_elf(const char *path) {
                 case DT_PLTRELSZ: result->pltrel_count = d->d_un.d_val / sizeof(Elf64_Rela); break;
                 case DT_HASH:
                     result->hash = (uint32_t *)(d->d_un.d_ptr + result->load_bias);
-                    result->symtab_count = result->hash[1]; // nchain
+                    if (!result->symtab_count) { // GNU hash might have set it
+                        result->symtab_count = result->hash[1]; // nchain
+                    }
+                    break;
+                case DT_GNU_HASH:
+                    result->gnu_hash = (uint32_t *)(d->d_un.d_ptr + result->load_bias);
+                    result->gnu_nbuckets = result->gnu_hash[0];
+                    result->gnu_symndx = result->gnu_hash[1];
+                    result->gnu_maskwords = result->gnu_hash[2];
+                    result->gnu_shift2 = result->gnu_hash[3];
+                    result->gnu_bloom = (const uint64_t *)(result->gnu_hash + 4);
+                    result->gnu_buckets = (const uint32_t *)(result->gnu_bloom + result->gnu_maskwords);
+                    result->gnu_chain = (const uint32_t *)(result->gnu_buckets + result->gnu_nbuckets);
+                    
+                    // Approximate symtab_count from GNU Hash chain
+                    // The chain array has an entry for every symbol starting from gnu_symndx.
+                    // To find the max index, we could walk the buckets and chains, but 
+                    // practically we can find the maximum bucket index.
+                    // Let's just find the max bucket and chain...
+                    {
+                        uint32_t max_sym = result->gnu_symndx;
+                        for (uint32_t b = 0; b < result->gnu_nbuckets; b++) {
+                            uint32_t symidx = result->gnu_buckets[b];
+                            if (symidx == 0) continue;
+                            if (symidx > max_sym) max_sym = symidx;
+                            while ((result->gnu_chain[max_sym - result->gnu_symndx] & 1) == 0) {
+                                max_sym++;
+                            }
+                        }
+                        // max_sym is the index of the last symbol. The count is max_sym + 1
+                        if (max_sym > 0 && (max_sym + 1) > result->symtab_count) {
+                            result->symtab_count = max_sym + 1;
+                        }
+                    }
                     break;
                 case DT_INIT: result->init_func = d->d_un.d_ptr + result->load_bias; break;
                 case DT_INIT_ARRAY: result->init_array = (uintptr_t *)(d->d_un.d_ptr + result->load_bias); break;

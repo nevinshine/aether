@@ -29,25 +29,117 @@ static struct symbol_match lookup_internal_symbol(const char *name) {
     return match;
 }
 
-// DFS lookup for symbol resolution
-static struct symbol_match local_dfs(struct loaded_object *obj, const char *name, struct loaded_object **visited, size_t *visited_count, struct loaded_object *skip_obj, size_t *probes) {
-    struct symbol_match match = {0};
-    
-    for (size_t i = 0; i < *visited_count; i++) {
-        if (visited[i] == obj) return match;
+static uint32_t sysv_hash(const char *name) {
+    uint32_t h = 0, g;
+    while (*name) {
+        h = (h << 4) + *name++;
+        if ((g = h & 0xf0000000)) h ^= g >> 24;
+        h &= ~g;
     }
-    if (obj->state == OBJ_UNMAPPED || obj->state == OBJ_UNLOADING) return match;
-    
-    visited[(*visited_count)++] = obj;
-    
-    if (obj != skip_obj && obj->symtab && obj->strtab && obj->hash) {
-        for (size_t j = 0; j < obj->symtab_count; j++) {
-            Elf64_Sym *sym = &obj->symtab[j];
+    return h;
+}
+
+static uint32_t aether_gnu_hash(const char *name) {
+    uint32_t h = 5381;
+    for (unsigned char c = *name; c != '\0'; c = *++name)
+        h = h * 33 + c;
+    return h;
+}
+
+static struct symbol_match lookup_symbol_in_object(struct loaded_object *obj, const char *name, uint32_t sysv_h, uint32_t gnu_h, size_t *probes, int require_default) {
+    struct symbol_match match = {0};
+    if (!obj->symtab || !obj->strtab) return match;
+
+    if (obj->gnu_hash) {
+        // GNU Hash lookup
+        if (obj->gnu_nbuckets == 0) return match;
+        
+        uint32_t bucket = gnu_h % obj->gnu_nbuckets;
+        
+        // Bloom filter check
+        uint32_t word_idx = (gnu_h / 64) % obj->gnu_maskwords;
+        uint64_t mask = (1ULL << (gnu_h % 64)) | (1ULL << ((gnu_h >> obj->gnu_shift2) % 64));
+        uint64_t word = obj->gnu_bloom[word_idx];
+        if ((word & mask) != mask) {
+            if (probes) (*probes)++; // Count bloom filter fail as 1 probe
+            stats_record_gnu_hash(1, 0);
+            return match;
+        }
+        
+        uint32_t symidx = obj->gnu_buckets[bucket];
+        if (symidx == 0) {
+            stats_record_gnu_hash(0, 0);
+            return match; // Empty bucket
+        }
+        
+        const uint32_t *hasharr = &obj->gnu_chain[symidx - obj->gnu_symndx];
+        
+        uint32_t hash_val;
+        size_t bucket_probes = 0;
+        do {
+            if (probes) (*probes)++;
+            bucket_probes++;
+            hash_val = *hasharr++;
+            if ((hash_val | 1) == (gnu_h | 1)) {
+                Elf64_Sym *sym = &obj->symtab[symidx];
+                if (sym->st_shndx != SHN_UNDEF) {
+                    if (!require_default || ELF64_ST_VISIBILITY(sym->st_other) == STV_DEFAULT) {
+                        if (require_default && (ELF64_ST_BIND(sym->st_info) != STB_GLOBAL && ELF64_ST_BIND(sym->st_info) != STB_WEAK)) {
+                            // dlsym constraint
+                        } else {
+                            const char *sym_name = obj->strtab + sym->st_name;
+                            if (strcmp(sym_name, name) == 0) {
+                                match.obj = obj;
+                                match.sym = sym;
+                                match.address = obj->load_bias + sym->st_value;
+                                stats_record_gnu_hash(0, bucket_probes);
+                                return match;
+                            }
+                        }
+                    }
+                }
+            }
+            symidx++;
+        } while ((hash_val & 1) == 0);
+        stats_record_gnu_hash(0, bucket_probes);
+        
+    } else if (obj->hash) {
+        // SysV Hash lookup
+        uint32_t nbuckets = obj->hash[0];
+        uint32_t *buckets = &obj->hash[2];
+        uint32_t *chains = &buckets[nbuckets];
+        
+        if (nbuckets == 0) return match;
+        
+        for (uint32_t i = buckets[sysv_h % nbuckets]; i != 0; i = chains[i]) {
+            if (probes) (*probes)++;
+            Elf64_Sym *sym = &obj->symtab[i];
             if (sym->st_shndx == SHN_UNDEF) continue;
-            if (ELF64_ST_VISIBILITY(sym->st_other) == STV_HIDDEN) continue;
+            
+            if (require_default && ELF64_ST_VISIBILITY(sym->st_other) != STV_DEFAULT) continue;
+            if (require_default && ELF64_ST_BIND(sym->st_info) != STB_GLOBAL && ELF64_ST_BIND(sym->st_info) != STB_WEAK) continue;
+            if (!require_default && ELF64_ST_VISIBILITY(sym->st_other) == STV_HIDDEN) continue;
             
             const char *sym_name = obj->strtab + sym->st_name;
+            if (strcmp(sym_name, name) == 0) {
+                match.obj = obj;
+                match.sym = sym;
+                match.address = obj->load_bias + sym->st_value;
+                return match;
+            }
+        }
+    } else {
+        // Linear fallback (should not happen for shared libraries, but theoretically possible)
+        for (size_t j = 0; j < obj->symtab_count; j++) {
             if (probes) (*probes)++;
+            Elf64_Sym *sym = &obj->symtab[j];
+            if (sym->st_shndx == SHN_UNDEF) continue;
+            
+            if (require_default && ELF64_ST_VISIBILITY(sym->st_other) != STV_DEFAULT) continue;
+            if (require_default && ELF64_ST_BIND(sym->st_info) != STB_GLOBAL && ELF64_ST_BIND(sym->st_info) != STB_WEAK) continue;
+            if (!require_default && ELF64_ST_VISIBILITY(sym->st_other) == STV_HIDDEN) continue;
+            
+            const char *sym_name = obj->strtab + sym->st_name;
             if (strcmp(sym_name, name) == 0) {
                 match.obj = obj;
                 match.sym = sym;
@@ -57,8 +149,27 @@ static struct symbol_match local_dfs(struct loaded_object *obj, const char *name
         }
     }
     
+    return match;
+}
+
+// DFS lookup for symbol resolution
+static struct symbol_match local_dfs(struct loaded_object *obj, const char *name, uint32_t sysv_h, uint32_t gnu_h, struct loaded_object **visited, size_t *visited_count, struct loaded_object *skip_obj, size_t *probes) {
+    struct symbol_match match = {0};
+    
+    for (size_t i = 0; i < *visited_count; i++) {
+        if (visited[i] == obj) return match;
+    }
+    if (obj->state == OBJ_UNMAPPED || obj->state == OBJ_UNLOADING) return match;
+    
+    visited[(*visited_count)++] = obj;
+    
+    if (obj != skip_obj) {
+        match = lookup_symbol_in_object(obj, name, sysv_h, gnu_h, probes, 0);
+        if (match.sym) return match;
+    }
+    
     for (size_t i = 0; i < obj->needed_count; i++) {
-        match = local_dfs(obj->needed[i], name, visited, visited_count, skip_obj, probes);
+        match = local_dfs(obj->needed[i], name, sysv_h, gnu_h, visited, visited_count, skip_obj, probes);
         if (match.sym) return match;
     }
     
@@ -75,28 +186,20 @@ struct symbol_match lookup_symbol_skip(const char *name, struct loaded_object *r
         return match;
     }
 
+    uint32_t sysv_h = sysv_hash(name);
+    uint32_t gnu_h = aether_gnu_hash(name);
+
     // 1. Search GLOBAL scope
     for (size_t i = 0; i < ctx.object_count; i++) {
         struct loaded_object *obj = ctx.objects[i];
         if (obj == skip_obj) continue;
         if (obj->state == OBJ_UNMAPPED || obj->state == OBJ_UNLOADING) continue;
         if (obj->visibility != VIS_GLOBAL) continue;
-        if (!obj->symtab || !obj->strtab || !obj->hash) continue;
         
-        for (size_t j = 0; j < obj->symtab_count; j++) {
-            Elf64_Sym *sym = &obj->symtab[j];
-            if (sym->st_shndx == SHN_UNDEF) continue;
-            if (ELF64_ST_VISIBILITY(sym->st_other) == STV_HIDDEN) continue;
-            
-            const char *sym_name = obj->strtab + sym->st_name;
-            probes++;
-            if (strcmp(sym_name, name) == 0) {
-                match.obj = obj;
-                match.sym = sym;
-                match.address = obj->load_bias + sym->st_value;
-                stats_record_lookup(1, probes, stats_get_time_ns() - t_start, name);
-                return match;
-            }
+        match = lookup_symbol_in_object(obj, name, sysv_h, gnu_h, &probes, 0);
+        if (match.sym) {
+            stats_record_lookup(1, probes, stats_get_time_ns() - t_start, name);
+            return match;
         }
     }
     
@@ -104,7 +207,7 @@ struct symbol_match lookup_symbol_skip(const char *name, struct loaded_object *r
     if (req_obj) {
         struct loaded_object *visited[MAX_OBJECTS];
         size_t visited_count = 0;
-        match = local_dfs(req_obj, name, visited, &visited_count, skip_obj, &probes);
+        match = local_dfs(req_obj, name, sysv_h, gnu_h, visited, &visited_count, skip_obj, &probes);
     }
     
     if (match.sym) {
@@ -121,7 +224,7 @@ struct symbol_match lookup_symbol(const char *name, struct loaded_object *req_ob
 }
 
 // DFS lookup for dlsym
-static struct symbol_match dlsym_dfs(struct loaded_object *obj, const char *name, struct loaded_object **visited, size_t *visited_count, size_t *probes) {
+static struct symbol_match dlsym_dfs(struct loaded_object *obj, const char *name, uint32_t sysv_h, uint32_t gnu_h, struct loaded_object **visited, size_t *visited_count, size_t *probes) {
     struct symbol_match match = {0};
     
     for (size_t i = 0; i < *visited_count; i++) {
@@ -132,29 +235,12 @@ static struct symbol_match dlsym_dfs(struct loaded_object *obj, const char *name
     visited[(*visited_count)++] = obj;
     
     // Check this object
-    if (obj->symtab && obj->strtab && obj->hash) {
-        for (size_t j = 0; j < obj->symtab_count; j++) {
-            Elf64_Sym *sym = &obj->symtab[j];
-            if (sym->st_shndx == SHN_UNDEF) continue;
-            
-            // Only global default-visible symbols participate
-            if (ELF64_ST_BIND(sym->st_info) != STB_GLOBAL && ELF64_ST_BIND(sym->st_info) != STB_WEAK) continue;
-            if (ELF64_ST_VISIBILITY(sym->st_other) != STV_DEFAULT) continue;
-            
-            const char *sym_name = obj->strtab + sym->st_name;
-            if (probes) (*probes)++;
-            if (strcmp(sym_name, name) == 0) {
-                match.obj = obj;
-                match.sym = sym;
-                match.address = obj->load_bias + sym->st_value;
-                return match;
-            }
-        }
-    }
+    match = lookup_symbol_in_object(obj, name, sysv_h, gnu_h, probes, 1);
+    if (match.sym) return match;
     
     // Check dependencies
     for (size_t i = 0; i < obj->needed_count; i++) {
-        match = dlsym_dfs(obj->needed[i], name, visited, visited_count, probes);
+        match = dlsym_dfs(obj->needed[i], name, sysv_h, gnu_h, visited, visited_count, probes);
         if (match.sym) return match;
     }
     
@@ -166,7 +252,11 @@ struct symbol_match dlsym_lookup(struct loaded_object *start_obj, const char *na
     size_t probes = 0;
     struct loaded_object *visited[MAX_OBJECTS];
     size_t visited_count = 0;
-    struct symbol_match match = dlsym_dfs(start_obj, name, visited, &visited_count, &probes);
+    
+    uint32_t sysv_h = sysv_hash(name);
+    uint32_t gnu_h = aether_gnu_hash(name);
+    
+    struct symbol_match match = dlsym_dfs(start_obj, name, sysv_h, gnu_h, visited, &visited_count, &probes);
     
     if (match.sym) {
         stats_record_lookup(1, probes, stats_get_time_ns() - t_start, name);

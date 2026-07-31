@@ -1,6 +1,11 @@
-# Aether: A Research Runtime Linker
+# Aether: A Research Runtime
 
-A research-oriented x86-64 ELF runtime linker for Linux, designed to expose, measure, and visualize runtime linking behavior. Aether strips away the dense optimization hacks of production linkers in favor of explicit, readable state machines and a fully decoupled observability suite.
+> **Aether is a research-oriented x86-64 ELF runtime linker for Linux that exposes, measures, and visualizes the behavior of runtime linking.**
+
+Our goal is not to chase bug-for-bug glibc compatibility, but rather to define success as:
+> *"Aether can execute an increasingly broad set of ELF binaries while providing unparalleled visibility into the runtime linking process."*
+
+Aether strips away the dense optimization hacks of production linkers in favor of explicit, readable state machines and a fully decoupled observability suite.
 
 ## What is Aether?
 
@@ -17,6 +22,13 @@ This makes Aether a powerful tool for operating systems courses, compiler and li
 - **Thread-Local Storage**: Supports Initial Exec (IE) and General Dynamic (GD) TLS models, mapping TLS segments and fulfilling `__tls_get_addr`.
 - **Dynamic Loading**: Injects `dlopen`, `dlsym`, and `dlclose` into the guest's global namespace, providing full dynamic loading capabilities at runtime.
 - **Correct Unloading**: Proper teardown lifecycle with `munmap()` and removal of TLS imagery to prevent resource leaks during `dlclose`.
+- **Advanced Features**: Supports GNU Hash (`DT_GNU_HASH`), RELRO (`PT_GNU_RELRO`), simple IFUNC (`STT_GNU_IFUNC`, `R_X86_64_IRELATIVE`), and EH Frame tracking (`PT_GNU_EH_FRAME`).
+
+### Limitations
+- **Symbol Versioning**: Full symbol versioning is deferred.
+- **IFUNC Limitations**:
+  - Supported: ✓ simple IFUNC resolver (static function pointer return). `getauxval(AT_HWCAP)` is passed to resolvers.
+  - Not yet supported: ✗ glibc IFUNC ecosystem, ✗ complex resolver environments.
 
 ## Architecture
 
@@ -94,6 +106,6 @@ aether/
 
 ## Future Work
 
-Aether remains under active development. The immediate next milestones revolve around **Stage 11: Compatibility** and **Stage 12: Advanced Runtime Features**, which will introduce support for standard `glibc` libraries by implementing GNU Hash, Symbol Versioning, RELRO, and IFUNC support. 
+Aether remains under active development. The immediate next milestones revolve around **Stage 12: ELF ABI Compatibility**, which will introduce support for standard `glibc` libraries by implementing Symbol Versioning, remaining relocation types, and GNU property notes, to fully close the ABI gaps.
 
 Future instrumentation goals include Session IDs to group test artifacts and Symbol Resolution Replay functionality.

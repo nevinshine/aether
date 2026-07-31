@@ -44,6 +44,14 @@ struct loaded_object {
     Elf64_Phdr *phdrs;
     size_t phnum;
     
+    /* RELRO */
+    uint64_t relro_start;
+    uint64_t relro_size;
+    
+    /* EH Frame */
+    uint64_t eh_frame_start;
+    uint64_t eh_frame_size;
+    
     /* Dynamic section */
     Elf64_Dyn *dynamic;
     uintptr_t *pltgot;
@@ -60,7 +68,20 @@ struct loaded_object {
     /* Symbol tables */
     Elf64_Sym *symtab;
     const char *strtab;
+    
+    // SysV Hash
     uint32_t *hash;
+    
+    // GNU Hash
+    uint32_t *gnu_hash;
+    uint32_t gnu_nbuckets;
+    uint32_t gnu_symndx;
+    uint32_t gnu_maskwords;
+    uint32_t gnu_shift2;
+    const uint64_t *gnu_bloom;
+    const uint32_t *gnu_buckets;
+    const uint32_t *gnu_chain;
+
     size_t symtab_count;
     
     /* Constructors */
