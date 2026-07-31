@@ -1,0 +1,18 @@
+[
+  {"name": "Executable Load", "ph": "B", "ts": 42045690947, "pid": 453755, "tid": 453755},
+  {"name": "Executable Load", "ph": "E", "ts": 42045690986, "pid": 453755, "tid": 453755},
+  {"name": "Dependency Discovery", "ph": "B", "ts": 42045690989, "pid": 453755, "tid": 453755},
+  {"name": "Dependency Discovery", "ph": "E", "ts": 42045691070, "pid": 453755, "tid": 453755},
+  {"name": "TLS", "ph": "B", "ts": 42045691089, "pid": 453755, "tid": 453755},
+  {"name": "TLS", "ph": "E", "ts": 42045691097, "pid": 453755, "tid": 453755},
+  {"name": "Relocations", "ph": "B", "ts": 42045691100, "pid": 453755, "tid": 453755},
+  {"name": "Relocations", "ph": "E", "ts": 42045691110, "pid": 453755, "tid": 453755},
+  {"name": "Constructors", "ph": "B", "ts": 42045691115, "pid": 453755, "tid": 453755},
+  {"name": "constructor", "ph": "i", "ts": 42045691120, "pid": 453755, "tid": 453755, "args": {"detail": "INIT_ARRAY"}},
+  {"name": "lazy binding", "ph": "i", "ts": 42045691123, "pid": 453755, "tid": 453755, "args": {"detail": "__tls_get_addr"}},
+  {"name": "constructor", "ph": "i", "ts": 42045691128, "pid": 453755, "tid": 453755, "args": {"detail": "INIT_ARRAY"}},
+  {"name": "lazy binding", "ph": "i", "ts": 42045691131, "pid": 453755, "tid": 453755, "args": {"detail": "__tls_get_addr"}},
+  {"name": "Constructors", "ph": "E", "ts": 42045691135, "pid": 453755, "tid": 453755},
+  {"name": "Entry Transfer", "ph": "B", "ts": 42045691155, "pid": 453755, "tid": 453755},
+  {"name": "Entry Transfer", "ph": "E", "ts": 42045691156, "pid": 453755, "tid": 453755}
+]

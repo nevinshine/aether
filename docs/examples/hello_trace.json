@@ -1,0 +1,14 @@
+[
+  {"name": "Executable Load", "ph": "B", "ts": 42045689442, "pid": 453754, "tid": 453754},
+  {"name": "Executable Load", "ph": "E", "ts": 42045689491, "pid": 453754, "tid": 453754},
+  {"name": "Dependency Discovery", "ph": "B", "ts": 42045689494, "pid": 453754, "tid": 453754},
+  {"name": "Dependency Discovery", "ph": "E", "ts": 42045689532, "pid": 453754, "tid": 453754},
+  {"name": "TLS", "ph": "B", "ts": 42045689546, "pid": 453754, "tid": 453754},
+  {"name": "TLS", "ph": "E", "ts": 42045689555, "pid": 453754, "tid": 453754},
+  {"name": "Relocations", "ph": "B", "ts": 42045689559, "pid": 453754, "tid": 453754},
+  {"name": "Relocations", "ph": "E", "ts": 42045689564, "pid": 453754, "tid": 453754},
+  {"name": "Constructors", "ph": "B", "ts": 42045689571, "pid": 453754, "tid": 453754},
+  {"name": "Constructors", "ph": "E", "ts": 42045689577, "pid": 453754, "tid": 453754},
+  {"name": "Entry Transfer", "ph": "B", "ts": 42045689595, "pid": 453754, "tid": 453754},
+  {"name": "Entry Transfer", "ph": "E", "ts": 42045689596, "pid": 453754, "tid": 453754}
+]

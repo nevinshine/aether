@@ -19,3 +19,4 @@ void *tls_module_base(size_t module_id);
 void *aether_tls_get_addr(tls_index *ti);
 
 #endif // AETHER_TLS_H
+void aether_register_tls_module(struct loaded_object *obj);

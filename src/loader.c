@@ -1,3 +1,4 @@
+#include "debug.h"
 #include "aether.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,8 +15,20 @@ void add_object(struct loaded_object *obj) {
     }
 }
 
+void remove_object(struct loaded_object *obj) {
+    for (size_t i = 0; i < ctx.object_count; i++) {
+        if (ctx.objects[i] == obj) {
+            // Swap with the last element and pop
+            ctx.objects[i] = ctx.objects[ctx.object_count - 1];
+            ctx.object_count--;
+            break;
+        }
+    }
+}
+
 struct loaded_object *find_object_by_name(const char *name) {
     for (size_t i = 0; i < ctx.object_count; i++) {
+        if (ctx.objects[i]->state == OBJ_UNMAPPED || ctx.objects[i]->state == OBJ_UNLOADING) continue;
         if (ctx.objects[i]->soname && strcmp(ctx.objects[i]->soname, name) == 0) return ctx.objects[i];
         if (ctx.objects[i]->name && strcmp(ctx.objects[i]->name, name) == 0) return ctx.objects[i];
     }
@@ -28,6 +41,7 @@ struct loaded_object* load_elf(const char *path) {
 
     struct loaded_object *result = malloc(sizeof(struct loaded_object));
     memset(result, 0, sizeof(*result));
+    result->refcount = 1;
     result->name = strdup(path);
     
     add_object(result);
@@ -76,6 +90,8 @@ struct loaded_object* load_elf(const char *path) {
             close(fd); return NULL;
         }
         result->load_bias = (uint64_t)reserved - aligned_min;
+        result->map_base = reserved;
+        result->map_size = total_size;
     }
 
     for (size_t i = 0; i < result->phnum; i++) {
@@ -173,7 +189,7 @@ struct loaded_object* load_elf(const char *path) {
     result->phdr_addr += result->load_bias;
 
     result->state = OBJ_MAPPED;
-    printf("Mapped %s (bias: 0x%lx)\n", result->name, result->load_bias);
+    aether_log(DBG_LOAD, "Mapped %s (bias: 0x%lx)", result->name, result->load_bias);
     
     extern void aether_dl_runtime_resolve_trampoline(void);
     if (result->pltgot) {
@@ -181,8 +197,18 @@ struct loaded_object* load_elf(const char *path) {
         result->pltgot[2] = (uintptr_t)aether_dl_runtime_resolve_trampoline;
     }
 
-    load_dependencies(result);
+    // Removed load_dependencies(result); to allow caller to set visibility first
 
     close(fd);
     return result;
+}
+
+// Aether is currently single-threaded, but we define a critical section
+// for loader operations to prepare for future multi-threading support.
+void loader_lock(void) {
+    // Acquire mutex (no-op for now)
+}
+
+void loader_unlock(void) {
+    // Release mutex (no-op for now)
 }

@@ -1,3 +1,4 @@
+#include "debug.h"
 #include "aether.h"
 #include "tls.h"
 #include <stdio.h>
@@ -7,6 +8,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <asm/prctl.h>
+#include "instrumentation/instrumentation.h"
 
 typedef union dtv {
     size_t counter;
@@ -34,23 +36,48 @@ static inline size_t align_up(size_t val, size_t align) {
     return (val + align - 1) & ~(align - 1);
 }
 
+static size_t current_dtv_capacity = 0;
+static size_t next_module_id = 1;
+
+#define MAX_MODULES 1024
+static bool module_id_freelist[MAX_MODULES] = {false};
+
+static size_t allocate_module_id(void) {
+    for (size_t i = 1; i < next_module_id && i < MAX_MODULES; i++) {
+        if (module_id_freelist[i]) {
+            module_id_freelist[i] = false;
+            return i;
+        }
+    }
+    if (next_module_id < MAX_MODULES) {
+        return next_module_id++;
+    }
+    fprintf(stderr, "Aether: out of TLS module IDs\n");
+    return 0;
+}
+
+static void free_module_id(size_t id) {
+    if (id > 0 && id < MAX_MODULES) {
+        module_id_freelist[id] = true;
+    }
+}
+
 void allocate_tls_block(struct loaded_object **objects, size_t count) {
     size_t total_offset = 0;
-    size_t next_module_id = 1;
     
     // 1. Compute TLS layout
     for (size_t i = 0; i < count; i++) {
         struct loaded_object *obj = objects[i];
         if (!obj->has_tls) continue;
         
-        obj->tls_module_id = next_module_id++;
+        obj->tls_module_id = allocate_module_id();
 
         // Variant II TLS layout (x86-64): 
         // TLS block is placed *before* the thread pointer.
         total_offset = align_up(total_offset + obj->tls_memsz, obj->tls_align);
         obj->tls_offset = total_offset;
         
-        printf("TLS: %s module_id=%zu size=0x%zx align=0x%zx offset=0x%zx\n", 
+        aether_log(DBG_TLS, "Layout %s module_id=%zu size=0x%zx align=0x%zx offset=0x%zx", 
                obj->name, obj->tls_module_id, obj->tls_memsz, obj->tls_align, obj->tls_offset);
     }
 
@@ -59,9 +86,9 @@ void allocate_tls_block(struct loaded_object **objects, size_t count) {
         total_offset = 16; 
     }
 
-    // 2. Allocate static TLS block + TCB + DTV
     size_t dtv_offset = total_offset + sizeof(struct tcb);
-    size_t dtv_size = sizeof(dtv_t) * next_module_id;
+    current_dtv_capacity = next_module_id + 4; // Add some padding for future dlopens
+    size_t dtv_size = sizeof(dtv_t) * current_dtv_capacity;
     size_t alloc_size = align_up(dtv_offset + dtv_size, 16);
     void *tls_block = mmap(NULL, alloc_size, PROT_READ | PROT_WRITE, 
                            MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -95,7 +122,7 @@ void allocate_tls_block(struct loaded_object **objects, size_t count) {
     syscall(SYS_arch_prctl, ARCH_GET_FS, (unsigned long)&orig_fs);
     guest_fs = (unsigned long)tcb_ptr;
     
-    printf("TLS block allocated at %p, DTV at %p\n", tcb_ptr, dtv);
+    aether_log(DBG_TLS, "Allocated block=%p dtv=%p", tcb_ptr, dtv);
 }
 
 intptr_t tls_symbol_offset(struct loaded_object *obj, const Elf64_Sym *sym) {
@@ -113,4 +140,49 @@ void *aether_tls_get_addr(tls_index *ti) {
     void *base = tls_module_base(ti->ti_module);
     void *addr = (char *)base + ti->ti_offset;
     return addr;
+}
+
+void aether_register_tls_module(struct loaded_object *obj) {
+    if (!obj->has_tls) return;
+    
+    obj->tls_module_id = allocate_module_id();
+    
+    struct tcb *tcb;
+    __asm__ volatile("mov %%fs:0, %0" : "=r"(tcb));
+    
+    if (next_module_id > current_dtv_capacity) {
+        size_t new_capacity = current_dtv_capacity * 2;
+        dtv_t *new_dtv = malloc(sizeof(dtv_t) * new_capacity);
+        memset(new_dtv, 0, sizeof(dtv_t) * new_capacity);
+        memcpy(new_dtv, tcb->dtv, sizeof(dtv_t) * current_dtv_capacity);
+        
+        tcb->dtv = new_dtv;
+        current_dtv_capacity = new_capacity;
+    }
+    
+    void *mod_tls = malloc(obj->tls_memsz);
+    memcpy(mod_tls, (void *)obj->tls_template, obj->tls_filesz);
+    memset((char *)mod_tls + obj->tls_filesz, 0, obj->tls_memsz - obj->tls_filesz);
+    
+    tcb->dtv[obj->tls_module_id].pointer = mod_tls;
+    aether_log(DBG_TLS, "Expanded DTV for %s (module %zu)", obj->name, obj->tls_module_id);
+    trace_instant("tls_module", "register");
+}
+
+void aether_unregister_tls_module(struct loaded_object *obj) {
+    if (!obj->has_tls) return;
+    if (obj->tls_module_id == 0) return;
+    
+    struct tcb *tcb;
+    __asm__ volatile("mov %%fs:0, %0" : "=r"(tcb));
+    
+    void *mod_tls = tcb->dtv[obj->tls_module_id].pointer;
+    if (mod_tls) {
+        free(mod_tls);
+        tcb->dtv[obj->tls_module_id].pointer = NULL;
+    }
+    
+    free_module_id(obj->tls_module_id);
+    obj->tls_module_id = 0;
+    trace_instant("tls_module", "unregister");
 }

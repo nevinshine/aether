@@ -11,14 +11,30 @@ enum object_state {
     OBJ_RELOCATED,
     OBJ_INITIALIZING,
     OBJ_INITIALIZED,
+    OBJ_PUBLISHED,
+    OBJ_UNLOADING,
+    OBJ_UNMAPPED,
+    OBJ_DESTROYED
+};
+
+enum symbol_visibility {
+    VIS_LOCAL,
+    VIS_GLOBAL
 };
 
 struct loaded_object {
+    /* Lifecycle */
+    enum object_state state;
+    enum symbol_visibility visibility;
+    
     /* Identity */
     char *name;
     char *soname;
+    int refcount;
     
     /* Memory Layout */
+    void *map_base;
+    size_t map_size;
     uint64_t load_bias;
     uint64_t entry;
     uint64_t phdr_addr;
@@ -67,8 +83,6 @@ struct loaded_object {
     struct loaded_object **needed;
     size_t needed_count;
     
-    /* Runtime state */
-    enum object_state state;
 };
 
 #define MAX_OBJECTS 128

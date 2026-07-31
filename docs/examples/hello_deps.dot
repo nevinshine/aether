@@ -1,0 +1,6 @@
+digraph deps {
+  node [shape=box, style=filled, fontname="Helvetica"];
+  "examples/hello" [label="examples/hello\nGLOBAL\nNo TLS\nRelocs: 1\nExports: 0"];
+  "examples/libhello.so" [label="examples/libhello.so\nGLOBAL\nNo TLS\nRelocs: 0\nExports: 1"];
+  "examples/hello" -> "examples/libhello.so" [label="DT_NEEDED"];
+}

@@ -10,5 +10,12 @@
 #include "symbols.h"
 #include "relocate.h"
 #include "constructors.h"
+#include "dlfcn.h"
+
+void loader_lock(void);
+void loader_unlock(void);
+
+// Global context
+extern struct loader_context ctx;
 
 #endif // AETHER_H

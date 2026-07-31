@@ -47,10 +47,20 @@ void load_dependencies(struct loaded_object *obj) {
                         if (dep && !dep->soname) {
                             dep->soname = strdup(needed_name);
                         }
+                        if (dep) {
+                            dep->visibility = obj->visibility;
+                            load_dependencies(dep);
+                        }
                     } else {
                         fprintf(stderr, "Could not resolve dependency: %s\n", needed_name);
                     }
+                } else {
+                    dep->refcount++;
+                    if (obj->visibility == VIS_GLOBAL && dep->visibility == VIS_LOCAL) {
+                        dep->visibility = VIS_GLOBAL;
+                    }
                 }
+                
                 if (dep) {
                     obj->needed[obj->needed_count++] = dep;
                 }

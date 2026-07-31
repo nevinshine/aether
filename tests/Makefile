@@ -12,6 +12,16 @@ test:
 	@./stage5_lazy.sh
 	@./stage6_tls_ie.sh
 	@./stage7_tls_gd.sh
+	@./stage8a_dlopen.sh
+	@./stage8b_dlsym.sh
+	@./stage8c_refcount.sh
+	@./stage8d_dlclose.sh
+	@./stage8_duplicate_loads.sh
+	@./stage8_recursive.sh
+	@./stage9a_unloading.sh
+	@./stage9b_visibility.sh
+	@./stage9c_diagnostics.sh
+	@./stage9_stress.sh
 	@echo "All tests passed successfully!"
 
 clean:

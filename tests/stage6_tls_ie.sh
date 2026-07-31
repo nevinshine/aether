@@ -34,11 +34,11 @@ INNER_EOF
 build_shared programs/stage6/libA.c programs/stage6/libA.so "-ftls-model=initial-exec"
 build_executable programs/stage6/main.c programs/stage6/test_tls_ie "-ftls-model=initial-exec -Lprograms/stage6 -lA -Wl,-rpath,programs/stage6"
 
-run_aether programs/stage6/test_tls_ie
+AETHER_DEBUG=all run_aether programs/stage6/test_tls_ie
 expect_exit 47 $?
 
 # Verify that TPOFF relocations were processed
-grep -q "\[TPOFF64\]" .test_stdout || grep -q "\[TPOFF32\]" .test_stdout
+grep -q "\[TPOFF64\]" .test_stderr || grep -q "\[TPOFF32\]" .test_stderr
 if [ $? -ne 0 ]; then
     echo "FAIL: No TPOFF relocations found!"
     exit 1

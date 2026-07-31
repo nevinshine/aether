@@ -34,17 +34,17 @@ EOF
 build_shared programs/stage7/libA.c programs/stage7/libA.so "-ftls-model=global-dynamic -mtls-dialect=gnu"
 build_executable programs/stage7/main.c programs/stage7/test_tls_gd "-ftls-model=global-dynamic -mtls-dialect=gnu -Lprograms/stage7 -lA -Wl,-rpath,programs/stage7"
 
-run_aether programs/stage7/test_tls_gd
+AETHER_DEBUG=all run_aether programs/stage7/test_tls_gd
 expect_exit 0 $?
 
 # Verify DTPMOD / DTPOFF and intercepts occurred
-grep -q "\[DTPMOD64\]" .test_stdout
+grep -q "\[DTPMOD64\]" .test_stderr
 if [ $? -ne 0 ]; then
     echo "FAIL: No DTPMOD64 relocations found!"
     exit 1
 fi
 
-grep -q "\[LAZY\] Resolved __tls_get_addr" .test_stdout
+grep -q "\[LAZY\] Resolved __tls_get_addr" .test_stderr
 if [ $? -ne 0 ]; then
     echo "FAIL: __tls_get_addr was not intercepted via lazy binding!"
     exit 1

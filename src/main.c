@@ -6,6 +6,8 @@
 #include <libgen.h>
 #include <unistd.h>
 #include <sys/mman.h>
+#include "debug.h"
+#include "instrumentation/instrumentation.h"
 #include <limits.h>
 
 int main(int argc, char **argv) {
@@ -23,26 +25,53 @@ int main(int argc, char **argv) {
     strncpy(exec_dir, dir, PATH_MAX);
     free(exec_path);
 
+    debug_init();
+    instrumentation_init();
+
     printf("Executable:\n  %s\n\n", argv[1]);
 
+    uint64_t t_start = stats_get_time_ns();
+
+    trace_begin("Executable Load");
     struct loaded_object *exec_obj = load_elf(argv[1]);
     if (!exec_obj) {
         return 1;
     }
+    trace_end("Executable Load");
+    stats_record_phase("Load executable", stats_get_time_ns() - t_start);
+    
+    t_start = stats_get_time_ns();
+    trace_begin("Dependency Discovery");
+    exec_obj->visibility = VIS_GLOBAL;
+    load_dependencies(exec_obj);
+    trace_end("Dependency Discovery");
+    stats_record_phase("Dependency discovery", stats_get_time_ns() - t_start);
 
     printf("\nLoaded objects:\n");
     print_tree(exec_obj, 0);
 
+    t_start = stats_get_time_ns();
+    trace_begin("TLS");
     allocate_tls_block(ctx.objects, ctx.object_count);
+    trace_end("TLS");
+    stats_record_phase("TLS setup", stats_get_time_ns() - t_start);
 
     printf("\nRelocating objects...\n");
+    t_start = stats_get_time_ns();
+    trace_begin("Relocations");
     for (size_t i = 0; i < ctx.object_count; i++) {
         relocate_object(ctx.objects[i]);
     }
+    trace_end("Relocations");
+    stats_record_phase("Relocations", stats_get_time_ns() - t_start);
     printf("\n");
 
     printf("Initializing objects...\n");
+    t_start = stats_get_time_ns();
+    trace_begin("Constructors");
     initialize_object(exec_obj);
+    trace_end("Constructors");
+    stats_record_phase("Constructors", stats_get_time_ns() - t_start);
 
     // Set up the stack and jump to entry
     #ifndef MAP_STACK
@@ -116,6 +145,10 @@ int main(int argc, char **argv) {
     uint64_t jump_addr = exec_obj->entry;
     printf("Jumping to executable entry point: 0x%lx\n", jump_addr);
     fflush(stdout);
+
+    trace_begin("Entry Transfer");
+    trace_end("Entry Transfer");
+    instrumentation_cleanup();
 
     set_guest_fs();
 

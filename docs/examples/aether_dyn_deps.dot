@@ -1,0 +1,9 @@
+digraph deps {
+  node [shape=box, style=filled, fontname="Helvetica"];
+  "examples/aether-dyn" [label="examples/aether-dyn\nGLOBAL\nTLS\nRelocs: 2\nExports: 0"];
+  "examples/libA.so" [label="examples/libA.so\nGLOBAL\nTLS\nRelocs: 6\nExports: 4"];
+  "examples/libB.so" [label="examples/libB.so\nGLOBAL\nTLS\nRelocs: 4\nExports: 4"];
+  "examples/aether-dyn" -> "examples/libA.so" [label="DT_NEEDED"];
+  "examples/aether-dyn" -> "examples/libB.so" [label="DT_NEEDED"];
+  "examples/libA.so" -> "examples/libB.so" [label="DT_NEEDED"];
+}

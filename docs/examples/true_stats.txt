@@ -1,0 +1,25 @@
+
+=== AETHER STATS SUMMARY ===
+
+[Loader Timeline Statistics]
+Load executable           0.034 ms
+Dependency discovery      0.002 ms
+TLS setup                 0.009 ms
+Relocations               0.001 ms
+Constructors              0.003 ms
+Total startup             0.050 ms
+
+[Symbol Lookup Statistics]
+Total lookups:      0
+Successful lookups: 0
+Failed lookups:     0
+Average probes:     0.00
+Maximum probes:     0
+Total lookup time:  0.000 ms
+
+[Symbol Heat Map (Top 10)]
+============================
+
+
+[Relocation Profiling]
+Type            Count      Total (us)      Avg (us)        Max (us)       

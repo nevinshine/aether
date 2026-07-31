@@ -1,0 +1,37 @@
+
+=== AETHER STATS SUMMARY ===
+
+[Loader Timeline Statistics]
+Load executable           0.039 ms
+Dependency discovery      0.083 ms
+TLS setup                 0.008 ms
+Relocations               0.010 ms
+Constructors              0.020 ms
+Total startup             0.160 ms
+
+[Symbol Lookup Statistics]
+Total lookups:      10
+Successful lookups: 10
+Failed lookups:     0
+Average probes:     3.40
+Maximum probes:     8
+Total lookup time:  0.001 ms
+
+[Symbol Heat Map (Top 10)]
+tls_counter          2
+libB_tls_var         2
+__tls_get_addr       2
+libA_init            1
+global_val           1
+final_val            1
+libB_init            1
+============================
+
+
+[Relocation Profiling]
+Type            Count      Total (us)      Avg (us)        Max (us)       
+64              2          0.861           0.430           0.571          
+GLOB_DAT        2          0.522           0.261           0.321          
+JUMP_SLOT       4          5.169           1.292           2.675          
+DTPMOD64        2          0.491           0.245           0.271          
+DTPOFF64        2          0.400           0.200           0.200          

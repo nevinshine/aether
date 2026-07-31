@@ -1,0 +1,4 @@
+digraph deps {
+  node [shape=box, style=filled, fontname="Helvetica"];
+  "examples/true" [label="examples/true\nGLOBAL\nNo TLS\nRelocs: 0\nExports: 0"];
+}
