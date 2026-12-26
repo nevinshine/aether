@@ -3,6 +3,6 @@
 
 #include "loader.h"
 
-void initialize_object(struct loaded_object *obj);
+void initialize_object(loader_context_t *ctx, struct loaded_object *obj);
 
 #endif // AETHER_CONSTRUCTORS_H

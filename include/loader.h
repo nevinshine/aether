@@ -1,36 +1,95 @@
 #ifndef AETHER_LOADER_H
 #define AETHER_LOADER_H
 
-#include "aether_elf.h"
+#include "format_api.h"
+#include "loader_context.h"
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
 
-enum object_state {
+typedef enum {
+    OBJ_NEW,
+    OBJ_MAPPING,
     OBJ_MAPPED,
+    OBJ_DYNAMIC_PARSED,
+    OBJ_DEPENDENCIES_LOADED,
+    OBJ_TLS_READY,
     OBJ_RELOCATED,
-    OBJ_INITIALIZING,
-    OBJ_INITIALIZED,
-    OBJ_PUBLISHED,
+    OBJ_CONSTRUCTED,
+    OBJ_ACTIVE,
     OBJ_UNLOADING,
-    OBJ_UNMAPPED,
-    OBJ_DESTROYED
-};
+    OBJ_DEAD
+} loader_object_state_t;
+
+typedef enum {
+    RELOC_NONE,
+    RELOC_IN_PROGRESS,
+    RELOC_DONE
+} reloc_state_t;
+
+typedef enum {
+    CTOR_NONE,
+    CTOR_RUNNING,
+    CTOR_DONE
+} ctor_state_t;
+
+typedef enum {
+    TLS_NONE,
+    TLS_ALLOCATED,
+    TLS_INITIALIZED
+} tls_state_t;
 
 enum symbol_visibility {
     VIS_LOCAL,
     VIS_GLOBAL
 };
 
+typedef enum {
+    VISIT_NONE,
+    VISIT_DISCOVERING,
+    VISIT_DISCOVERED,
+    VISIT_SORTED
+} graph_visit_state_t;
+
 struct loaded_object {
-    /* Lifecycle */
-    enum object_state state;
-    enum symbol_visibility visibility;
+    /* ---------------------------------
+     * Lifecycle & Ownership
+     * --------------------------------- */
+    loader_object_state_t state;
     
-    /* Identity */
+    // Ownership metadata for GC roots
+    int external_refcount;
+    bool pinned;
+    
+    struct loaded_object **dependencies;
+    size_t dependencies_count;
+    
+    struct loaded_object **dependents;
+    size_t dependents_count;
+    
+    bool dependency_graph_complete;
+    int namespace_id; // Future: symbol isolation
+    
+    // Graph iteration states
+    graph_visit_state_t visit_state;
+    uint32_t object_id;
+    
+    // Detailed states for sub-phases
+    reloc_state_t reloc_state;
+    ctor_state_t ctor_state;
+    tls_state_t tls_state;
+    
+    /* ---------------------------------
+     * Identity
+     * --------------------------------- */
     char *name;
     char *soname;
-    int refcount;
+    enum symbol_visibility visibility;
+
+    /* ---------------------------------
+     * Memory & Hardware State
+     * --------------------------------- */
+    loader_context_t *ctx;
     
     /* Memory Layout */
     void *map_base;
@@ -40,9 +99,10 @@ struct loaded_object {
     uint64_t phdr_addr;
     
     /* ELF metadata */
-    Elf64_Ehdr ehdr;
-    Elf64_Phdr *phdrs;
+    format_ehdr_t ehdr;
+    format_phdr_t phdrs;
     size_t phnum;
+    uint16_t phentsize;
     
     /* RELRO */
     uint64_t relro_start;
@@ -53,7 +113,7 @@ struct loaded_object {
     uint64_t eh_frame_size;
     
     /* Dynamic section */
-    Elf64_Dyn *dynamic;
+    format_dynamic_t dynamic;
     uintptr_t *pltgot;
     
     /* TLS */
@@ -65,24 +125,8 @@ struct loaded_object {
     size_t tls_offset;
     size_t tls_module_id;
     
-    /* Symbol tables */
-    Elf64_Sym *symtab;
-    const char *strtab;
-    
-    // SysV Hash
-    uint32_t *hash;
-    
-    // GNU Hash
-    uint32_t *gnu_hash;
-    uint32_t gnu_nbuckets;
-    uint32_t gnu_symndx;
-    uint32_t gnu_maskwords;
-    uint32_t gnu_shift2;
-    const uint64_t *gnu_bloom;
-    const uint32_t *gnu_buckets;
-    const uint32_t *gnu_chain;
-
-    size_t symtab_count;
+    /* Format private state (e.g. symtab, strtab, hashes, relocations) */
+    void *format_priv;
     
     /* Constructors */
     uintptr_t init_func;
@@ -92,13 +136,6 @@ struct loaded_object {
     uintptr_t fini_func;
     uintptr_t *fini_array;
     size_t fini_array_count;
-
-    /* Relocations */
-    Elf64_Rela *rela;
-    size_t rela_count;
-    
-    Elf64_Rela *jmprel;
-    size_t pltrel_count;
     
     /* Dependency graph */
     struct loaded_object **needed;
@@ -106,16 +143,12 @@ struct loaded_object {
     
 };
 
-#define MAX_OBJECTS 128
-struct loader_context {
-    struct loaded_object *objects[MAX_OBJECTS];
-    size_t object_count;
-};
+struct loaded_object *load_elf(loader_context_t *ctx, const char *path);
 
-extern struct loader_context ctx;
+struct loaded_object *find_object_by_addr(loader_context_t *ctx, uint64_t addr);
 
-void add_object(struct loaded_object *obj);
-struct loaded_object *find_object_by_name(const char *name);
-struct loaded_object *load_elf(const char *path);
+void loader_object_transition(struct loaded_object *obj, loader_object_state_t new_state);
+
+int validate_and_sort_graph(loader_graph_t *graph);
 
 #endif // AETHER_LOADER_H

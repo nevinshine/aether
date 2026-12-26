@@ -3,7 +3,7 @@
 
 #include "loader.h"
 
-void process_relocations(struct loaded_object *obj, Elf64_Rela *relas, size_t count, int pass);
-void relocate_object(struct loaded_object *obj);
+void process_relocations(loader_context_t *ctx, struct loaded_object *obj, int is_plt, int pass);
+void relocate_object(loader_context_t *ctx, struct loaded_object *obj);
 
 #endif // AETHER_RELOCATE_H

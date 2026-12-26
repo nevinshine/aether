@@ -6,7 +6,7 @@
 #include "instrumentation/profile.h"
 #include "instrumentation/graph.h"
 
-void instrumentation_init(void);
-void instrumentation_cleanup(void);
+void instrumentation_init(loader_context_t *ctx);
+void instrumentation_cleanup(loader_context_t *ctx);
 
 #endif // AETHER_INSTRUMENTATION_H

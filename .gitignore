@@ -4,6 +4,7 @@
 # Binaries
 aether
 tools/aether-readelf
+include/config.h
 examples/aether-dyn
 examples/*.so
 examples/multiple_plt
@@ -19,3 +20,4 @@ tests/.test_*
 tests/programs/
 aether
 tools/aether-readelf
+include/config.h

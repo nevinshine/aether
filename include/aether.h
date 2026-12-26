@@ -1,6 +1,8 @@
 #ifndef AETHER_H
 #define AETHER_H
 
+#include "config.h"
+
 #include <stdint.h>
 #include <stddef.h>
 
@@ -14,8 +16,5 @@
 
 void loader_lock(void);
 void loader_unlock(void);
-
-// Global context
-extern struct loader_context ctx;
 
 #endif // AETHER_H
